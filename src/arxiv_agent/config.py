@@ -12,6 +12,9 @@ Provider = Literal["ollama", "anthropic", "openai"]
 
 _PREFIX = "ARXIV_AGENT_"
 
+# The provider when none is set: the local one the published numbers come from.
+DEFAULT_PROVIDER: Provider = "ollama"
+
 # The models the published numbers were measured with (docs/evaluation.md). The
 # agent is a 4B model rather than 8B to keep a 16 GB machine usable (ADR 5), and
 # the instruct build: the bare qwen3:4b tag is a build that always thinks.
@@ -90,7 +93,7 @@ class Settings:
             except ValueError:
                 raise ValueError(f"{_PREFIX}{name} must be a number, got {raw!r}") from None
 
-        provider = get("PROVIDER", "ollama")
+        provider = get("PROVIDER", DEFAULT_PROVIDER)
         if provider not in _MODEL_DEFAULTS:
             raise ValueError(
                 f"unknown provider {provider!r}; expected one of {list(_MODEL_DEFAULTS)}"

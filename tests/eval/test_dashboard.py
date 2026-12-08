@@ -34,6 +34,8 @@ def answer_run(
     question: str,
     name: str = "20261028T210000Z-answers-test",
     dataset: str = "test.jsonl",
+    provider: str = "ollama",
+    agent_model: str = "qwen3:8b",
 ) -> Path:
     run = root / name
     run.mkdir(parents=True)
@@ -41,7 +43,8 @@ def answer_run(
         "meta": {
             "git_sha": "abcdef123",
             "dataset": dataset,
-            "agent_model": "qwen3:8b",
+            "provider": provider,
+            "agent_model": agent_model,
             "judge_model": "llama3.1:8b",
             "started_at": "2026-10-28T21:00:00Z",
         },
@@ -139,6 +142,32 @@ def test_answer_headline_prefers_the_test_set_over_a_newer_dev_run(tmp_path: Pat
     html = render_dashboard([test, dev])
     headline = html.split('id="answers"')[1].split("</section>")[0]
     assert "test.jsonl" in headline
+
+
+def test_answer_headline_is_the_local_agent_over_a_newer_hosted_run(tmp_path: Path) -> None:
+    local = answer_run(tmp_path, "q")
+    hosted = answer_run(
+        tmp_path, "q", "20261208T090000Z-answers-test", provider="openai", agent_model="hosted-x"
+    )
+    html = render_dashboard([local, hosted])
+    headline = html.split('id="answers"')[1].split("</section>")[0]
+    assert "qwen3:8b" in headline
+    assert "hosted-x" not in headline
+
+
+def test_answer_headline_falls_back_to_a_hosted_run_when_no_local_one(tmp_path: Path) -> None:
+    hosted = answer_run(tmp_path, "q", provider="openai", agent_model="hosted-x")
+    headline = render_dashboard([hosted]).split('id="answers"')[1].split("</section>")[0]
+    assert "hosted-x" in headline
+
+
+def test_run_history_names_the_agent_of_each_answers_run(tmp_path: Path) -> None:
+    local = answer_run(tmp_path, "q")
+    hosted = answer_run(
+        tmp_path, "q", "20261208T090000Z-answers-test", provider="openai", agent_model="hosted-x"
+    )
+    history = render_dashboard([local, hosted]).split('id="history"')[1]
+    assert "hosted-x" in history and "qwen3:8b" in history
 
 
 def test_the_calls_statistic_says_what_it_counts(tmp_path: Path) -> None:

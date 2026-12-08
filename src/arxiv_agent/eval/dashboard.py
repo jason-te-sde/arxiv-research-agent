@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from arxiv_agent.config import DEFAULT_PROVIDER
 from arxiv_agent.eval.ragas_eval import METRICS, is_scored
 from arxiv_agent.eval.stats import bootstrap_ci
 
@@ -168,9 +169,13 @@ def _retrieval_section(runs: Sequence[tuple[str, dict[str, Any]]]) -> str:
 def _answers_section(runs: Sequence[tuple[str, dict[str, Any]]]) -> str:
     if not runs:
         return ""
-    # The headline is the newest test-set run; a dev run only when there is none.
+    # The headline is the newest test-set run of the default, local agent, which
+    # the README reports; a run on another provider is a comparison and appears
+    # in the history. Failing that, the newest test-set run; a dev run only when
+    # there is none.
     test_runs = [r for r in runs if r[1]["meta"].get("dataset") == "test.jsonl"]
-    name, data = (test_runs or list(runs))[-1]
+    local = [r for r in test_runs if r[1]["meta"].get("provider") == DEFAULT_PROVIDER]
+    name, data = (local or test_runs or list(runs))[-1]
     ragas, ops, meta = data["ragas"], data["operations"], data["meta"]
     rows = [(m, [("latest", ragas["mean"].get(m), "var(--series-1)")]) for m in METRICS]
     unscored = ", ".join(f"{m} {n}" for m, n in ragas["unscored"].items() if n) or "none"
@@ -229,19 +234,21 @@ def _history_section(
     for name, data in retrieval:
         modes = data["modes"]
         headline = ", ".join(f"{m} MRR {_fmt(modes[m]['mrr'])}" for m, _ in _MODES if m in modes)
-        rows.append((name, "retrieval", data["meta"], headline))
+        rows.append((name, "retrieval", data["meta"], "", headline))
     for name, data in answers:
         mean = data["ragas"]["mean"]
         headline = ", ".join(f"{m} {_fmt(mean.get(m))}" for m in METRICS)
-        rows.append((name, "answers", data["meta"], headline))
+        agent = str(data["meta"].get("agent_model", ""))
+        rows.append((name, "answers", data["meta"], agent, headline))
     body = "".join(
         f"<tr><td>{_esc(name)}</td><td>{kind}</td><td>{_esc(meta.get('dataset'))}</td>"
-        f"<td>{_esc(str(meta.get('git_sha'))[:7])}</td><td>{_esc(headline)}</td></tr>"
-        for name, kind, meta, headline in sorted(rows, reverse=True)
+        f"<td>{_esc(str(meta.get('git_sha'))[:7])}</td><td>{_esc(agent)}</td>"
+        f"<td>{_esc(headline)}</td></tr>"
+        for name, kind, meta, agent, headline in sorted(rows, reverse=True)
     )
     return (
         '<section id="history"><h2>All runs</h2><table><thead><tr><th>run</th><th>kind</th>'
-        "<th>set</th><th>commit</th><th>headline</th></tr></thead>"
+        "<th>set</th><th>commit</th><th>agent</th><th>headline</th></tr></thead>"
         f"<tbody>{body}</tbody></table></section>"
     )
 
