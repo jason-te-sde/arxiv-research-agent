@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from arxiv_agent import __version__
+from arxiv_agent.agent.models import OPENAI_MAX_OUTPUT_TOKENS, OPENAI_SEED
 from arxiv_agent.config import Settings
 from arxiv_agent.eval.answer_eval import AnswerRecord, operational_stats
 from arxiv_agent.eval.dataset import file_hash
@@ -58,6 +59,26 @@ def run_meta(settings: Settings, dataset: Path, corpus: Path) -> dict[str, Any]:
         "k_final": settings.k_final,
         "started_at": utc_now(),
     }
+
+
+def agent_meta(settings: Settings) -> dict[str, Any]:
+    """What an answers run's agent was, as far as the settings say."""
+    meta: dict[str, Any] = {
+        "provider": settings.provider,
+        "agent_model": settings.agent_model,
+        "max_iterations": settings.max_iterations,
+    }
+    if settings.provider == "ollama":
+        meta["ollama_num_ctx"] = settings.ollama_num_ctx
+    elif settings.provider == "openai":
+        meta |= {
+            "openai_url": settings.openai_url,
+            "agent_temperature": settings.agent_temperature,
+            "agent_top_p": settings.agent_top_p,
+            "agent_seed": OPENAI_SEED,
+            "agent_max_output_tokens": OPENAI_MAX_OUTPUT_TOKENS,
+        }
+    return meta
 
 
 def ollama_digests(

@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import json
 import statistics
+import threading
 import time
 from collections import Counter
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
+from langchain_core.tracers.context import register_configure_hook
 
 from arxiv_agent.agent.events import Final, ToolStarted
 from arxiv_agent.agent.loop import ResearchAgent
@@ -31,6 +39,8 @@ class AnswerRecord:
     latency_s: float
     prompt_tokens: tuple[int, ...] = ()  # input tokens of each model call
     tool_args: tuple[dict[str, Any], ...] = ()  # arguments of each call in ``tools``
+    # Tokens of every model call the question caused (USAGE_KEYS), tools' included.
+    usage: dict[str, int] = field(default_factory=dict)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self))
@@ -48,6 +58,50 @@ class AnswerRecord:
         ):
             row[key] = tuple(row.get(key, ()))
         return cls(**row)
+
+
+USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_tokens", "reasoning_tokens")
+
+
+class _UsageCounter(BaseCallbackHandler):
+    """Sums the token usage providers report, over every chat model call it sees."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()  # tools may call the model from a worker thread
+        self.totals = dict.fromkeys(USAGE_KEYS, 0)
+
+    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:  # noqa: ARG002
+        for generations in response.generations:
+            for generation in generations:
+                if not isinstance(generation, ChatGeneration):
+                    continue
+                message = generation.message
+                usage = message.usage_metadata if isinstance(message, AIMessage) else None
+                if not usage:
+                    continue
+                inputs = usage.get("input_token_details") or {}
+                outputs = usage.get("output_token_details") or {}
+                with self._lock:
+                    self.totals["input_tokens"] += usage["input_tokens"]
+                    self.totals["output_tokens"] += usage["output_tokens"]
+                    self.totals["cache_read_tokens"] += inputs.get("cache_read", 0)
+                    self.totals["reasoning_tokens"] += outputs.get("reasoning", 0)
+
+
+# Every model call made while a counter is set reports to it, however deep in the
+# agent or its tools the call is.
+_counter: ContextVar[_UsageCounter | None] = ContextVar("arxiv_agent_usage", default=None)
+register_configure_hook(_counter, inheritable=True)
+
+
+@contextmanager
+def _count_usage() -> Iterator[_UsageCounter]:
+    counter = _UsageCounter()
+    token = _counter.set(counter)
+    try:
+        yield counter
+    finally:
+        _counter.reset(token)
 
 
 class EvaluationInterruptedError(RuntimeError):
@@ -77,12 +131,13 @@ async def generate_answers(
         tools: list[str] = []
         tool_args: list[dict[str, Any]] = []
         final: Final | None = None
-        async for event in agent.run(item.question):
-            if isinstance(event, ToolStarted):
-                tools.append(event.name)
-                tool_args.append(event.args)
-            elif isinstance(event, Final):
-                final = event
+        with _count_usage() as counter:
+            async for event in agent.run(item.question):
+                if isinstance(event, ToolStarted):
+                    tools.append(event.name)
+                    tool_args.append(event.args)
+                elif isinstance(event, Final):
+                    final = event
         if final is None:  # pragma: no cover - ResearchAgent always ends with a Final
             raise RuntimeError(f"{item.id}: the agent ended without a final event")
         if final.reason == "model_error":
@@ -104,6 +159,7 @@ async def generate_answers(
             latency_s=round(time.perf_counter() - started, 3),
             prompt_tokens=final.prompt_tokens,
             tool_args=tuple(tool_args),
+            usage=dict(counter.totals),
         )
         with out.open("a", encoding="utf-8") as f:
             f.write(record.to_json() + "\n")
@@ -118,7 +174,7 @@ def operational_stats(records: Sequence[AnswerRecord]) -> dict[str, Any]:
         return {"n": 0}
     latencies = sorted(r.latency_s for r in records)
     p95 = statistics.quantiles(latencies, n=20, method="inclusive")[18] if n > 1 else latencies[0]
-    return {
+    stats: dict[str, Any] = {
         "n": n,
         "fallback_rate": round(sum(r.fallback for r in records) / n, 4),
         "fallback_reasons": dict(Counter(r.reason for r in records if r.reason)),
@@ -132,3 +188,10 @@ def operational_stats(records: Sequence[AnswerRecord]) -> dict[str, Any]:
         # A lower bound: a reply cut off by the output cap may carry no tag at all.
         "think_tags": sum(1 for r in records if "<think>" in r.answer or "</think>" in r.answer),
     }
+    with_usage = [r.usage for r in records if r.usage]
+    if with_usage:  # runs from before usage was recorded have none
+        stats["mean_tokens"] = {
+            key: round(sum(u.get(key, 0) for u in with_usage) / len(with_usage), 1)
+            for key in USAGE_KEYS
+        }
+    return stats

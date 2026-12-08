@@ -212,6 +212,7 @@ def _answers(
     from arxiv_agent.eval.answer_eval import EvaluationInterruptedError
     from arxiv_agent.eval.commands import cmd_eval_answers
     from arxiv_agent.eval.runs import (
+        agent_meta,
         new_run_dir,
         ollama_digests,
         ollama_unload,
@@ -220,12 +221,7 @@ def _answers(
     )
     from arxiv_agent.runtime import Runtime
 
-    meta = run_meta(settings, dataset, _CORPUS) | {
-        "provider": settings.provider,
-        "agent_model": settings.agent_model,
-        "max_iterations": settings.max_iterations,
-        "ollama_num_ctx": settings.ollama_num_ctx,
-    }
+    meta = run_meta(settings, dataset, _CORPUS) | agent_meta(settings)
     if settings.provider == "ollama":
         meta["ollama_digests"] = ollama_digests(settings.ollama_url, [settings.agent_model])
         if missing := unavailable_models(meta["ollama_digests"]):

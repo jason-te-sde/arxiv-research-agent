@@ -13,3 +13,9 @@
   `get_passage`, `list_papers`) behind the optional `mcp` extra.
 - Evaluation: model-free retrieval metrics from evidence quotes, RAGAS
   answer metrics with a local judge, run metadata and an HTML dashboard.
+- An `openai` provider for any OpenAI-compatible endpoint, and per-question
+  token usage in every answers run.
+- Evaluation of two hosted open-weight agents (DeepSeek V4 Pro, Kimi K3.1
+  Pro) on the test set with the same local judge, under a protocol
+  committed before the runs. The dashboard keeps the local agent as its
+  headline and names the agent of every run.

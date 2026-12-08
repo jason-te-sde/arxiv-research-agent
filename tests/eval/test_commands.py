@@ -6,7 +6,7 @@ from pathlib import Path
 from arxiv_agent.config import Settings
 from arxiv_agent.eval.commands import cmd_check_dataset, cmd_eval_retrieval
 from arxiv_agent.eval.dataset import EvalItem, Evidence
-from arxiv_agent.eval.runs import new_run_dir, run_meta
+from arxiv_agent.eval.runs import agent_meta, new_run_dir, run_meta
 from arxiv_agent.retrieval.retriever import DenseRetriever
 from arxiv_agent.retrieval.store import PaperStore
 from tests.fakes import HashingEmbeddings, chunk
@@ -83,6 +83,37 @@ def test_run_meta_records_what_the_numbers_depend_on(tmp_path: Path) -> None:
         "started_at",
     ):
         assert key in meta
+
+
+def test_agent_meta_of_the_local_agent_keeps_its_fields() -> None:
+    assert agent_meta(Settings.from_env({})) == {
+        "provider": "ollama",
+        "agent_model": "qwen3:4b-instruct-2507-q4_K_M",
+        "max_iterations": 3,
+        "ollama_num_ctx": 16384,
+    }
+
+
+def test_agent_meta_names_the_endpoint_and_sampling_of_a_hosted_agent() -> None:
+    settings = Settings.from_env(
+        {
+            "ARXIV_AGENT_PROVIDER": "openai",
+            "ARXIV_AGENT_AGENT_MODEL": "some-hosted-model",
+            "ARXIV_AGENT_OPENAI_URL": "https://inference.example/v1/",
+            "ARXIV_AGENT_AGENT_TEMPERATURE": "1.0",
+            "ARXIV_AGENT_AGENT_TOP_P": "0.95",
+        }
+    )
+    assert agent_meta(settings) == {
+        "provider": "openai",
+        "agent_model": "some-hosted-model",
+        "max_iterations": 3,
+        "openai_url": "https://inference.example/v1/",
+        "agent_temperature": 1.0,
+        "agent_top_p": 0.95,
+        "agent_seed": 0,
+        "agent_max_output_tokens": 8192,
+    }
 
 
 def test_eval_answers_writes_meta_and_answers(tmp_path: Path) -> None:

@@ -26,8 +26,11 @@ do not cover.
   measurement showed it holding 7.8 GB on a 16 GB machine; the owner chose
   the 4B model and accepted different numbers. The build is the instruct one
   because the bare `qwen3:4b` tag always thinks, which put its reasoning
-  into every answer ([known defects](#known-defects)). Numbers for a
-  larger model or for Claude would differ and are not claimed.
+  into every answer ([known defects](#known-defects)). Two large hosted
+  open-weight agents, DeepSeek V4 Pro and Kimi K3.1 Pro, were later run on
+  the same questions with the same judge
+  ([hosted agents](evaluation-hosted-agents.md)); numbers for Claude would
+  differ and are not claimed.
 - **How the 95% intervals are computed.** A percentile bootstrap over
   questions (`src/arxiv_agent/eval/stats.py`): resample the per-question
   values with replacement 10,000 times, seed 0, take the 2.5th and 97.5th
@@ -95,10 +98,17 @@ Both runs are committed; the README reports the second.
 The second run is not a clean held-out measurement: the fixes were made
 because of what the first run's answers showed. Neither fix targets a
 question (one changes the model build, the other how a tool treats a paper
-id), nothing was changed because of the second run's answers, and the test
-set was not run a third time. Since `e1d76e0` the source has changed only in
-a comment and in the messages `fetch_paper` returns, which evaluation never
-shows because it runs with fetching disabled.
+id), nothing was changed because of the second run's answers, and the
+local agent was not run on the test set a third time. Since `e1d76e0` the
+source has changed only in a comment and in the messages `fetch_paper`
+returns, which evaluation never shows because it runs with fetching
+disabled, and by additions evaluation does not reach (the MCP server) or
+that only record more (the `openai` provider and token counts).
+
+Two hosted agents have since answered the test set with that code and the
+same judge, under a protocol committed before their runs
+([hosted agents](evaluation-hosted-agents.md)). Nothing was changed
+because of their answers either.
 
 ## Reproducing
 
@@ -111,6 +121,18 @@ arxiv-agent eval retrieval --set test            # MRR@5, Hit@5, Recall@5, dense
 arxiv-agent eval answers --set test              # runs the agent on 30 questions
 arxiv-agent eval judge eval/runs/<run>-answers-test
 arxiv-agent eval dashboard                       # docs/eval/dashboard.html
+```
+
+A hosted agent runs through any OpenAI-compatible endpoint and is judged
+locally as above ([the settings](evaluation-hosted-agents.md#changed-the-agent)):
+
+```bash
+OPENAI_API_KEY=... ARXIV_AGENT_PROVIDER=openai \
+  ARXIV_AGENT_OPENAI_URL=https://inference.do-ai.run/v1/ \
+  ARXIV_AGENT_AGENT_MODEL=deepseek-v4-pro-0813 \
+  ARXIV_AGENT_AGENT_TEMPERATURE=1.0 ARXIV_AGENT_AGENT_TOP_P=0.95 \
+  arxiv-agent eval answers --set test
+ARXIV_AGENT_PROVIDER=ollama arxiv-agent eval judge eval/runs/<run>-answers-test
 ```
 
 ## Retrieval metrics
@@ -376,7 +398,8 @@ which reads only the one paper.
   succeeding.
 - **A test set seen twice.** The reported test run follows fixes prompted
   by reading the first run's answers
-  ([above](#the-test-set-was-run-twice)).
+  ([above](#the-test-set-was-run-twice)); the hosted-agent runs use the
+  same fixed code.
 - **One small judge.** RAGAS scores come from a local 8B judge, with no
   check against human grading, and it is lenient on context in at least two
   cases (above). Read the per-question scores in `scores.jsonl`, not only

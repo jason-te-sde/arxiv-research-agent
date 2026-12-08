@@ -49,7 +49,44 @@ def test_rejects_overlap_ge_size() -> None:
 
 def test_rejects_unknown_provider() -> None:
     with pytest.raises(ValueError, match="provider"):
+        Settings.from_env({"ARXIV_AGENT_PROVIDER": "bedrock"})
+
+
+def test_openai_provider_has_no_default_model() -> None:
+    # Any OpenAI-compatible endpoint: there is no model every endpoint serves.
+    with pytest.raises(ValueError, match="ARXIV_AGENT_AGENT_MODEL"):
         Settings.from_env({"ARXIV_AGENT_PROVIDER": "openai"})
+
+
+def test_openai_provider_reads_its_endpoint_and_judges_with_the_agent_model() -> None:
+    s = Settings.from_env(
+        {
+            "ARXIV_AGENT_PROVIDER": "openai",
+            "ARXIV_AGENT_AGENT_MODEL": "some-hosted-model",
+            "ARXIV_AGENT_OPENAI_URL": "https://inference.example/v1/",
+        }
+    )
+    assert s.provider == "openai"
+    assert s.agent_model == s.judge_model == "some-hosted-model"
+    assert s.openai_url == "https://inference.example/v1/"
+
+
+def test_agent_sampling_is_unset_unless_configured() -> None:
+    s = Settings.from_env({})
+    assert (s.agent_temperature, s.agent_top_p) == (None, None)
+    assert s.openai_url is None
+
+
+def test_agent_sampling_is_configurable() -> None:
+    s = Settings.from_env(
+        {"ARXIV_AGENT_AGENT_TEMPERATURE": "1.0", "ARXIV_AGENT_AGENT_TOP_P": "0.95"}
+    )
+    assert (s.agent_temperature, s.agent_top_p) == (1.0, 0.95)
+
+
+def test_rejects_non_number_sampling() -> None:
+    with pytest.raises(ValueError, match="ARXIV_AGENT_AGENT_TOP_P"):
+        Settings.from_env({"ARXIV_AGENT_AGENT_TOP_P": "high"})
 
 
 def test_rejects_non_integer() -> None:
