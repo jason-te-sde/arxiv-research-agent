@@ -42,6 +42,24 @@ answer, and that on 11 questions the agent searched only the wrong paper. The
 second fix was chosen on the dev set, and the table above is the second run
 ([how both runs compare](docs/evaluation.md#the-test-set-was-run-twice)).
 
+**Hosted agents.** The same agent code, retriever and judge also ran with two
+large hosted open-weight models as the agent, through the `openai` provider,
+under a protocol committed before the runs
+([protocol and results](docs/evaluation-hosted-agents.md)):
+
+| Agent | evidence retrieved | context precision | context recall | faithfulness | answer relevancy | median latency | cost per question |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | 18 of 30 | 0.914 | 0.809 | 0.775 | 0.693 | 33 s | no per-token charge |
+| DeepSeek V4 Pro, hosted | 25 of 30 | 0.926 | 0.902 | 0.794 | 0.680 | **5.8 s** | $0.015 |
+| Kimi K3.1 Pro, hosted | **28 of 30** | 0.940 | 0.824 | 0.844 | 0.565 | 17.5 s | $0.029 |
+
+Both hosted agents searched more and retrieved a passage holding the
+evidence on more questions than the local agent, a gain whose paired
+interval stays above zero for each, measured without a model. The judge's
+scores do not separate them from the local agent, except Kimi's answer
+relevancy, which is lower; on its four largest drops the answer still says
+what the reference answer says. One run each, judged by an 8B model.
+
 ## Use it from an MCP client
 
 The retrieval is also an [MCP](https://modelcontextprotocol.io) server over
@@ -107,8 +125,8 @@ module map and the invariants each test pins are in
 ## Quick start
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and
-[Ollama](https://ollama.com) (or an Anthropic API key, see
-[configuration](docs/configuration.md)).
+[Ollama](https://ollama.com) (or an Anthropic API key, or any
+OpenAI-compatible endpoint; see [configuration](docs/configuration.md)).
 
 ```bash
 uv sync

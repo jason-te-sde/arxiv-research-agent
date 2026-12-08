@@ -159,35 +159,54 @@ follows when fewer than 30 were scored.
 | --- | --- | --- | --- | --- |
 | `qwen3:4b`, local | 0.914 (0.850 to 0.967) | 0.809 (0.702 to 0.904), 29 | 0.775 (0.674 to 0.872), 29 | 0.693 (0.565 to 0.807) |
 | DeepSeek V4 Pro | 0.926 (0.881 to 0.964) | 0.902 (0.815 to 0.976), 28 | 0.794 (0.696 to 0.878) | 0.680 (0.588 to 0.765), 29 |
-| Kimi K3.1 Pro | being judged | being judged | being judged | being judged |
+| Kimi K3.1 Pro | 0.940 (0.906 to 0.969) | 0.824 (0.712 to 0.920), 29 | 0.844 (0.762 to 0.917) | 0.565 (0.480 to 0.642) |
 
 Change against the local agent, question by question over the questions
 both runs scored (the count follows each interval):
 
 | metric | DeepSeek V4 Pro | Kimi K3.1 Pro |
 | --- | --- | --- |
-| context precision | +0.012 (−0.038 to +0.063), 30 | being judged |
-| context recall | +0.072 (−0.028 to +0.171), 28 | being judged |
-| faithfulness | +0.011 (−0.118 to +0.134), 29 | being judged |
-| answer relevancy | −0.037 (−0.134 to +0.067), 29 | being judged |
+| context precision | +0.012 (−0.038 to +0.063), 30 | +0.026 (−0.025 to +0.086), 30 |
+| context recall | +0.072 (−0.028 to +0.171), 28 | +0.014 (−0.118 to +0.135), 29 |
+| faithfulness | +0.011 (−0.118 to +0.134), 29 | +0.063 (−0.070 to +0.194), 29 |
+| answer relevancy | −0.037 (−0.134 to +0.067), 29 | **−0.128 (−0.246 to −0.006), 30** |
 
-For DeepSeek, no judged difference can be told apart from zero. The
-model-free measure and the judge disagree about retrieval: DeepSeek
-retrieves an evidence passage on 7 more questions, yet the judge's context
-recall rises by less than its interval. The judge was already found to
-credit passages that cannot hold the answer
+Seven of the eight judged differences cannot be told apart from zero. The
+model-free measure and the judge disagree about retrieval: the hosted
+agents retrieve an evidence passage on 7 and 10 more questions, yet the
+judge's context recall and precision rise by less than their intervals.
+The judge was already found to credit passages that cannot hold the answer
 ([known defects](evaluation.md#the-judge-credits-passages-that-cannot-hold-the-answer-open)),
 which would hide a gain of this kind; these runs do not test that
 explanation.
 
-DeepSeek's answers score zero on answer relevancy once (A05, which says the
-passages do not hold the answer), against five for the local agent, but
-its other answers score lower on average (0.704 against 0.832), so the
-means are close. These runs do not say why.
+The eighth is a drop: Kimi's answer relevancy is 0.128 below the local
+agent's, with an interval that ends just below zero. Its answers score
+more than 0.2 lower on 13 questions and more than 0.2 higher on 4. Read
+per question, a drop need not mean a worse answer. On the four largest
+(D06, A04, C04, A08), Kimi's answer states what the reference answer says
+and cites the right paper; on A04 both answers name self-consistency and
+the same hypothesis and cite the same passage, and Kimi's scores 0.40
+against 0.92. The dev set showed the
+same metric falling on an answer that restated the reference answer
+([dev answers](evaluation.md#answers-dev-set)). Kimi's answers are also
+formatted differently: 29 of 30 use bold text and 16 use lists, against 3
+and 4 for the local agent. Answer relevancy scores an answer by how
+closely the questions the judge generates from it match the question asked;
+whether the formatting or the length moves that is not something these
+runs test. With eight comparisons, one interval excluding zero by chance
+alone would not be unusual. The drop is reported as measured, and only
+human grading could say whether Kimi's answers address the questions less
+well.
 
-The judge timed out on DeepSeek's context recall for A10 and C10 and
-returned output it could not parse for B10's answer relevancy; all three
-are left out of the means.
+Both hosted agents score zero on answer relevancy once (A05, where the
+answer says the passages do not hold it), against five times for the local
+agent, but their other answers score lower on average (0.704 for DeepSeek,
+0.584 for Kimi, 0.832 for the local agent).
+
+The judge timed out on context recall for A10 in all three runs, and for
+C10 in the DeepSeek run, and returned output it could not parse for
+DeepSeek's answer relevancy on B10; all are left out of the means.
 
 | agent | fell back | model calls per question | answers with a verified citation | unverified citations | think tags | answer length | longest prompt |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -197,9 +216,9 @@ are left out of the means.
 
 Every fallback reached the three-call budget while the agent was still
 searching: DeepSeek on A05 and A08, Kimi on A05. A08's fallback answer
-cites its passages. A05 is the question every run has missed: all three
-agents end by saying the passages do not hold the answer and cite nothing,
-the hosted ones after four and eight searches.
+cites its passages. On A05 all three agents end by saying the passages do
+not hold the answer and cite nothing, the hosted ones after four and eight
+searches.
 
 ### Cost and latency per question
 
@@ -216,3 +235,16 @@ The most expensive question cost $0.038 and $0.080. The local run recorded
 no token counts, since this branch added them. The local agent ran on an
 M2 laptop; the hosted latencies include the network and the provider's
 queue, so they compare agents as run here, not designs.
+
+### In short
+
+- With the same code, retriever and budget, both hosted agents retrieved
+  the evidence more often than the local agent (25 and 28 of 30 questions
+  against 18), answered in a median of 5.8 s and 17.5 s against 33 s, and
+  cost $0.015 and $0.029 per question at list price.
+- The judge does not separate their answers from the local agent's on
+  context precision, context recall or faithfulness, and scores Kimi's
+  lower on answer relevancy, although on its four largest drops the
+  answer says what the reference answer says.
+- One run each on 30 questions, judged by an 8B model
+  ([what these runs cannot show](#what-these-runs-cannot-show)).
