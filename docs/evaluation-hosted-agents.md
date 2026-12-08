@@ -113,3 +113,106 @@ For each run, next to the local agent's rows, never in place of them:
 - **Latency.** Hosted latency includes the network and the provider's
   queue; retrieval and reranking still run on the laptop's CPU. It does not
   compare with the local agent's latency as a property of the design.
+
+## Results
+
+Runs `20261208T094537Z-answers-test` (DeepSeek V4 Pro, commit `61afbc8`)
+and `20261208T095719Z-answers-test` (Kimi K3.1 Pro, commit `9c37f9f`), both
+judged by `llama3.1:8b` (digest `46e0c10c039e`), one after the other, after
+both answers runs had ended. The local agent's row is run
+`20261029T133547Z-answers-test`, unchanged. Both runs went as the protocol
+says: every question was recorded in one pass, with no interruption and no
+retry in either log, and the cost check after three questions projected
+well under the budget. One departure from an idle laptop: the project's
+test suite ran for about two minutes during the Kimi run, while retrieval
+and reranking for its questions ran on the same CPU, so a few of its
+latencies may include that load.
+
+### Retrieval during the run, model-free
+
+Whether the passages an agent retrieved while answering hold the answer,
+by the same rule as the retrieval metrics: a passage from the right paper
+holding at least 60% of an evidence quote (ADR 4). No judge is involved.
+
+| agent | a passage from a right paper | a passage holding an evidence quote | every evidence quote retrieved | searches per question | passages per question |
+| --- | --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | 29 of 30 | 18 of 30 | 17 of 30 | 1.13 | 5.5 |
+| DeepSeek V4 Pro | **30 of 30** | 25 of 30 | 24 of 30 | 1.77 | 7.7 |
+| Kimi K3.1 Pro | **30 of 30** | **28 of 30** | **27 of 30** | 1.93 | 8.5 |
+
+Question by question against the local agent, retrieving an evidence
+passage rises by 0.233 for DeepSeek (95% interval +0.100 to +0.400) and
+0.333 for Kimi (+0.167 to +0.500), paired bootstrap over the 30 questions.
+This is the clearest difference in these runs. The retriever is the same,
+so it comes from how the agents search: DeepSeek ran more than one search
+on 18 of the 30 questions and Kimi on 12, most of them (13 and 9) issued
+together in the first call, where the local agent searched once on 26.
+Kimi also read one paper whole with `summarize_paper` (C08), a tool the
+other two never called.
+
+### Answers (RAGAS)
+
+Means over the questions the judge scored, with 95% intervals; a count
+follows when fewer than 30 were scored.
+
+| agent | context precision | context recall | faithfulness | answer relevancy |
+| --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | 0.914 (0.850 to 0.967) | 0.809 (0.702 to 0.904), 29 | 0.775 (0.674 to 0.872), 29 | 0.693 (0.565 to 0.807) |
+| DeepSeek V4 Pro | 0.926 (0.881 to 0.964) | 0.902 (0.815 to 0.976), 28 | 0.794 (0.696 to 0.878) | 0.680 (0.588 to 0.765), 29 |
+| Kimi K3.1 Pro | being judged | being judged | being judged | being judged |
+
+Change against the local agent, question by question over the questions
+both runs scored (the count follows each interval):
+
+| metric | DeepSeek V4 Pro | Kimi K3.1 Pro |
+| --- | --- | --- |
+| context precision | +0.012 (−0.038 to +0.063), 30 | being judged |
+| context recall | +0.072 (−0.028 to +0.171), 28 | being judged |
+| faithfulness | +0.011 (−0.118 to +0.134), 29 | being judged |
+| answer relevancy | −0.037 (−0.134 to +0.067), 29 | being judged |
+
+For DeepSeek, no judged difference can be told apart from zero. The
+model-free measure and the judge disagree about retrieval: DeepSeek
+retrieves an evidence passage on 7 more questions, yet the judge's context
+recall rises by less than its interval. The judge was already found to
+credit passages that cannot hold the answer
+([known defects](evaluation.md#the-judge-credits-passages-that-cannot-hold-the-answer-open)),
+which would hide a gain of this kind; these runs do not test that
+explanation.
+
+DeepSeek's answers score zero on answer relevancy once (A05, which says the
+passages do not hold the answer), against five for the local agent, but
+its other answers score lower on average (0.704 against 0.832), so the
+means are close. These runs do not say why.
+
+The judge timed out on DeepSeek's context recall for A10 and C10 and
+returned output it could not parse for B10's answer relevancy; all three
+are left out of the means.
+
+| agent | fell back | model calls per question | answers with a verified citation | unverified citations | think tags | answer length | longest prompt |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | 0 | 2.93 | 28 of 30 | 0 | 0 | about 730 characters | 7,037 tokens |
+| DeepSeek V4 Pro | 2 | 2.17 | 29 of 30 | 0 | 0 | about 680 | 11,778 |
+| Kimi K3.1 Pro | 1 | 2.10 | 29 of 30 | 0 | 0 | about 770 | 17,537 |
+
+Every fallback reached the three-call budget while the agent was still
+searching: DeepSeek on A05 and A08, Kimi on A05. A08's fallback answer
+cites its passages. A05 is the question every run has missed: all three
+agents end by saying the passages do not hold the answer and cite nothing,
+the hosted ones after four and eight searches.
+
+### Cost and latency per question
+
+| agent | input tokens | of which cache reads | output tokens | of which reasoning | cost per question | median latency | 95th percentile |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | — | — | — | — | no per-token charge | 33 s | 61 s |
+| DeepSeek V4 Pro | 9,818 | 4,386 | 581 | 278 | **$0.0153** | **5.8 s** | 12.2 s |
+| Kimi K3.1 Pro | 9,288 | 2,688 | 1,003 | 628 | $0.0286 | 17.5 s | 37.1 s |
+
+Tokens are means per question over every model call the question caused.
+Cost is those tokens at the endpoint's list price, every input token at the
+full price; the 30 questions came to $0.46 for DeepSeek and $0.86 for Kimi.
+The most expensive question cost $0.038 and $0.080. The local run recorded
+no token counts, since this branch added them. The local agent ran on an
+M2 laptop; the hosted latencies include the network and the provider's
+queue, so they compare agents as run here, not designs.
