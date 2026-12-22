@@ -101,3 +101,15 @@ def test_rejects_final_k_above_candidates() -> None:
 
 def test_ollama_context_window_is_configurable() -> None:
     assert Settings.from_env({"ARXIV_AGENT_OLLAMA_NUM_CTX": "8192"}).ollama_num_ctx == 8192
+
+
+def test_model_price_parsed() -> None:
+    s = Settings.from_env({"ARXIV_AGENT_MODEL_PRICE": "0.1,0.5"})
+    assert s.model_price == (0.1, 0.5)
+    assert Settings.from_env({}).model_price is None
+
+
+@pytest.mark.parametrize("raw", ["free", "1", "0.1,0.5,3", "-1,0"])
+def test_model_price_rejects_bad_values(raw: str) -> None:
+    with pytest.raises(ValueError, match="ARXIV_AGENT_MODEL_PRICE"):
+        Settings.from_env({"ARXIV_AGENT_MODEL_PRICE": raw})

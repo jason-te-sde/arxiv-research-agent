@@ -45,6 +45,8 @@ class Settings:
     # current Claude models reject sampling parameters.
     agent_temperature: float | None = None
     agent_top_p: float | None = None
+    # USD per million input and output tokens; None when the deployment states none.
+    model_price: tuple[float, float] | None = None
     max_iterations: int = 3
     k_candidates: int = 20
     k_final: int = 5
@@ -93,6 +95,22 @@ class Settings:
             except ValueError:
                 raise ValueError(f"{_PREFIX}{name} must be a number, got {raw!r}") from None
 
+        def get_price(name: str) -> tuple[float, float] | None:
+            raw = env.get(_PREFIX + name)
+            if raw is None:
+                return None
+            parts = raw.split(",")
+            try:
+                values = [float(p) for p in parts]
+            except ValueError:
+                values = []
+            if len(values) != 2 or min(values) < 0:
+                raise ValueError(
+                    f"{_PREFIX}{name} must be two non-negative numbers, 'input,output' "
+                    f"in USD per million tokens, got {raw!r}"
+                )
+            return values[0], values[1]
+
         provider = get("PROVIDER", DEFAULT_PROVIDER)
         if provider not in _MODEL_DEFAULTS:
             raise ValueError(
@@ -119,6 +137,7 @@ class Settings:
             openai_url=env.get(_PREFIX + "OPENAI_URL"),
             agent_temperature=get_float("AGENT_TEMPERATURE"),
             agent_top_p=get_float("AGENT_TOP_P"),
+            model_price=get_price("MODEL_PRICE"),
             max_iterations=get_int("MAX_ITERATIONS", 3),
             k_candidates=get_int("K_CANDIDATES", 20),
             k_final=get_int("K_FINAL", 5),
