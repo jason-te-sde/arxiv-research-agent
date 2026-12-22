@@ -1,0 +1,120 @@
+/* Design tokens. One accent (indigo, deliberately not arXiv's red: this site is
+   not affiliated with arXiv), neutral greys, and state colors. Every text and
+   background pair below meets WCAG AA (4.5:1) in both schemes. */
+
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --bg: #f8f8f6;
+  --surface: #ffffff;
+  --surface-2: #f1f1ee;
+  --border: #e2e2dd;
+  --border-strong: #c9c9c2;
+  --text: #1b1b19;
+  --text-2: #55554f;
+  --text-3: #6b6b65;
+  --accent: #3949c7;
+  --accent-hover: #2c3aa6;
+  --accent-soft: #ebedfb;
+  --on-accent: #ffffff;
+  --ok: #1d7044;
+  --warn: #7a4f00;
+  --warn-soft: #fdf3dc;
+  --danger: #a8231a;
+  --danger-soft: #fcecea;
+  --focus: #3949c7;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 8px 32px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121315;
+    --surface: #1a1b1e;
+    --surface-2: #222327;
+    --border: #2f3137;
+    --border-strong: #464951;
+    --text: #ececea;
+    --text-2: #b6b6b0;
+    --text-3: #96968f;
+    --accent: #95a3ff;
+    --accent-hover: #b3bdff;
+    --accent-soft: #252a4c;
+    --on-accent: #10132b;
+    --ok: #6fd39c;
+    --warn: #f2c46d;
+    --warn-soft: #2c2414;
+    --danger: #ff9b90;
+    --danger-soft: #331a18;
+    --focus: #95a3ff;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-pop: 0 8px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

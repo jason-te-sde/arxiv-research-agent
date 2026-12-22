@@ -1,0 +1,115 @@
+.body {
+  overflow-wrap: anywhere;
+}
+
+.body > :first-child {
+  margin-top: 0;
+}
+
+.body > :last-child {
+  margin-bottom: 0;
+}
+
+.body p,
+.body ul,
+.body ol {
+  margin: 0 0 0.85em;
+}
+
+.body ul,
+.body ol {
+  padding-left: 1.3em;
+}
+
+.body li {
+  margin: 0.3em 0;
+}
+
+.body li[data-depth='1'] {
+  margin-left: 1.3em;
+}
+
+.body li[data-depth='2'],
+.body li[data-depth='3'] {
+  margin-left: 2.6em;
+}
+
+.body h3,
+.body h4 {
+  margin: 1.2em 0 0.4em;
+  font-size: 1.02em;
+  line-height: 1.35;
+}
+
+.body code {
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.body pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.body pre code {
+  padding: 0;
+  background: none;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  margin: 0 0 1em;
+}
+
+.body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+
+.body th,
+.body td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.body th {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.cites {
+  white-space: nowrap;
+}
+
+.pending {
+  display: inline-block;
+  width: 1.1em;
+  height: 0.75em;
+  margin: 0 0.12em;
+  border-radius: 999px;
+  background: var(--surface-2);
+  vertical-align: 0.35em;
+}
+
+.unverified {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  margin: 0 0.1em;
+  border: 1px dashed var(--warn);
+  border-radius: 999px;
+  color: var(--warn);
+  font-size: 0.72em;
+  font-weight: 650;
+  vertical-align: 0.35em;
+  cursor: help;
+}
