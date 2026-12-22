@@ -56,7 +56,11 @@ def count_usage() -> Iterator[UsageCounter]:
     try:
         yield counter
     finally:
-        _counter.reset(token)
+        try:
+            _counter.reset(token)
+        except ValueError:
+            # Closed from another context (a stream torn down by a disconnect).
+            _counter.set(None)
 
 
 def cost_usd(totals: Mapping[str, int], price: tuple[float, float] | None) -> float | None:

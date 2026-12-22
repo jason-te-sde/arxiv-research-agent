@@ -62,6 +62,7 @@ class Runtime:
     sessions: SessionStore
     pdf_dir: Path
     runs_dir: Path
+    model: str = ""  # the agent model's name, as configured
 
     @classmethod
     def from_settings(
@@ -83,4 +84,6 @@ class Runtime:
         )
         summarize = summarizer_for(model)
         sessions = SessionStore(lambda: ConversationMemory(_MEMORY_WINDOW_TURNS, summarize))
-        return cls(store, agent, ingestor, sessions, settings.pdf_dir, runs_dir)
+        return cls(
+            store, agent, ingestor, sessions, settings.pdf_dir, runs_dir, settings.agent_model
+        )

@@ -19,6 +19,7 @@ class Citation:
     arxiv_id: str
     title: str
     page: int
+    text: str  # the passage itself, so a reader can check the claim
 
 
 def extract_citations(text: str) -> list[str]:
@@ -36,6 +37,8 @@ def verify_citations(
 ) -> tuple[list[Citation], list[str]]:
     """Split cited ids into those a tool returned this run and those it did not."""
     verified = [
-        Citation(c, seen[c].arxiv_id, seen[c].title, seen[c].page) for c in cited if c in seen
+        Citation(c, seen[c].arxiv_id, seen[c].title, seen[c].page, seen[c].text)
+        for c in cited
+        if c in seen
     ]
     return verified, [c for c in cited if c not in seen]
