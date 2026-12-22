@@ -37,16 +37,26 @@ class SlidingWindow:
         self._lock = threading.Lock()
         self._hits: dict[str, deque[float]] = {}
 
-    def hit(self, key: str) -> int | None:
-        """Count a hit and return None, or return the seconds until one is allowed."""
+    def peek(self, key: str) -> int | None:
+        """None if a hit is allowed now, else the seconds until one is. Counts nothing."""
         now = self._clock()
         with self._lock:
             self._forget_before(now - self._window)
-            hits = self._hits.setdefault(key, deque())
-            if len(hits) >= self._limit:
+            hits = self._hits.get(key)
+            if hits is not None and len(hits) >= self._limit:
                 return max(1, math.ceil(hits[0] + self._window - now))
-            hits.append(now)
             return None
+
+    def add(self, key: str) -> None:
+        with self._lock:
+            self._hits.setdefault(key, deque()).append(self._clock())
+
+    def hit(self, key: str) -> int | None:
+        """Count a hit and return None, or return the seconds until one is allowed."""
+        wait = self.peek(key)
+        if wait is None:
+            self.add(key)
+        return wait
 
     def _forget_before(self, cutoff: float) -> None:
         for key in list(self._hits):
@@ -98,3 +108,14 @@ def utc_day(now: datetime) -> str:
 def next_utc_midnight(now: datetime) -> datetime:
     today = now.astimezone(UTC).date()
     return datetime(today.year, today.month, today.day, tzinfo=UTC) + timedelta(days=1)
+
+
+def format_wait(seconds: int) -> str:
+    """A wait as people say it: "42 seconds", "3 minutes", "23 h 39 min"."""
+    if seconds < 60:
+        return f"{seconds} second{'s' if seconds != 1 else ''}"
+    minutes = math.ceil(seconds / 60)
+    if minutes < 60:
+        return f"{minutes} minute{'s' if minutes != 1 else ''}"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} h {rest} min" if rest else f"{hours} h"

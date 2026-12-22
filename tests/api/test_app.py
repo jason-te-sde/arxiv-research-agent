@@ -312,7 +312,7 @@ def test_query_rate_limited_per_ip(tmp_path: Path) -> None:
     assert second.headers["retry-after"] == "60"
     assert second.json() == {
         "error": "rate_limited",
-        "message": "Too many questions from your network. Try again in 60 seconds.",
+        "message": "Too many questions from your network. Try again in 1 minute.",
         "retry_after": 60,
     }
     other = client.post(
@@ -432,3 +432,34 @@ def test_no_policy_sends_no_cors_headers(tmp_path: Path) -> None:
         "/healthz", headers={"origin": "https://x.example"}
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_forwarded_for_lines_are_joined(tmp_path: Path) -> None:
+    # A proxy may add its own header line instead of appending to the client's.
+    sink = ListSink()
+    policy = make_policy(sink, per_minute=SlidingWindow(5, 60))
+    client = TestClient(create_app(answering(tmp_path), policy))
+    headers = [("x-forwarded-for", "6.6.6.6"), ("x-forwarded-for", "203.0.113.9")]
+    client.post("/query", json={"question": "q"}, headers=headers)
+    assert sink.records[0].client == hash_client("203.0.113.9", b"test-key")
+
+
+def test_refused_requests_keep_client_allowance(tmp_path: Path) -> None:
+    now = [NOW]
+    policy = make_policy(per_day=SlidingWindow(2, 86400), max_questions=1, now=lambda: now[0])
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    assert client.post("/query", json={"question": "q"}).status_code == 200
+    assert client.post("/query", json={"question": "q"}).json()["error"] == "daily_limit"
+    now[0] = datetime(2026, 12, 23, 1, 0, tzinfo=UTC)  # the quota resets
+    assert client.post("/query", json={"question": "q"}).status_code == 200
+
+
+def test_long_waits_read_in_hours_and_minutes(tmp_path: Path) -> None:
+    clock = [0.0]
+    policy = make_policy(per_day=SlidingWindow(1, 86400, clock=lambda: clock[0]))
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    client.post("/query", json={"question": "q"})
+    clock[0] = 1277.0
+    body = client.post("/query", json={"question": "q"}).json()
+    assert body["retry_after"] == 85123
+    assert body["message"] == "Too many questions from your network. Try again in 23 h 39 min."

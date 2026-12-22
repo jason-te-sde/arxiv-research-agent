@@ -1,9 +1,12 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from arxiv_agent.api.limits import (
     InMemoryLedger,
     SlidingWindow,
     client_ip,
+    format_wait,
     next_utc_midnight,
     utc_day,
 )
@@ -64,3 +67,26 @@ def test_days_are_utc() -> None:
     now = datetime(2026, 12, 22, 23, 59, 30, tzinfo=UTC)
     assert utc_day(now) == "2026-12-22"
     assert next_utc_midnight(now) == datetime(2026, 12, 23, tzinfo=UTC)
+
+
+def test_peek_does_not_count() -> None:
+    window = SlidingWindow(1, 60, clock=lambda: 0.0)
+    assert window.peek("a") is None
+    assert window.peek("a") is None
+    window.add("a")
+    assert window.peek("a") == 60
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [
+        (1, "1 second"),
+        (42, "42 seconds"),
+        (60, "1 minute"),
+        (125, "3 minutes"),
+        (85123, "23 h 39 min"),
+        (7200, "2 h"),
+    ],
+)
+def test_format_wait(seconds: int, text: str) -> None:
+    assert format_wait(seconds) == text

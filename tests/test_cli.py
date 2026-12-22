@@ -135,3 +135,10 @@ def test_usage_command_prints_summary(tmp_path: Path, capsys: pytest.CaptureFixt
     assert "questions    1 (answered 1)" in capsys.readouterr().out
     assert main(["usage", str(log), "--json"], env={}) == 0
     assert json.loads(capsys.readouterr().out)["questions"] == 1
+
+
+def test_serve_keeps_addresses_out_of_the_access_log() -> None:
+    from arxiv_agent.cli import serve_options
+
+    assert serve_options(public=True)["access_log"] is False
+    assert serve_options(public=False)["access_log"] is True

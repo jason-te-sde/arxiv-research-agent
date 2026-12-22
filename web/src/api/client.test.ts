@@ -46,6 +46,15 @@ describe('ask', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ question: 'What is ReAct?', session_id: 'abc' })
   })
 
+  it('reports when the response opens, before any event', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(sse('event: token\ndata: {"kind":"token","iteration":1,"text":"a"}\n\n')))
+    const order: string[] = []
+    for await (const event of ask('q', null, new AbortController().signal, () => order.push('open'))) {
+      order.push(event.kind)
+    }
+    expect(order).toEqual(['open', 'token'])
+  })
+
   it('omits a missing session id', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(sse(''))
     vi.stubGlobal('fetch', fetchMock)

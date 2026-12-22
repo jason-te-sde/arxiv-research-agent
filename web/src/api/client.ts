@@ -49,12 +49,14 @@ async function refusal(response: Response): Promise<ApiError> {
   })
 }
 
-/** Ask a question; yields the run's events in order. Throws ApiError, or the
- * AbortError when `signal` stops it. */
+/** Ask a question; yields the run's events in order. `onOpen` runs once the service
+ * has accepted it, before the first event. Throws ApiError, or the AbortError when
+ * `signal` stops it. */
 export async function* ask(
   question: string,
   sessionId: string | null,
   signal: AbortSignal,
+  onOpen?: () => void,
 ): AsyncGenerator<AgentEvent> {
   let response: Response
   try {
@@ -69,6 +71,7 @@ export async function* ask(
     throw new ApiError('network', 'Could not reach the service.')
   }
   if (!response.ok) throw await refusal(response)
+  onOpen?.()
   if (!response.body) return
   try {
     for await (const { event, data } of parseSSE(response.body)) {

@@ -23,7 +23,7 @@ export type Block =
   | { type: 'table'; header: Inline[][]; rows: Inline[][][] }
 
 // The service's passage ids (src/arxiv_agent/agent/citations.py).
-const PASSAGE_ID = /^(?:\d{4}\.\d{4,5}v\d+|local-[0-9a-f]{12})#\d+$/
+export const PASSAGE_ID = /^(?:\d{4}\.\d{4,5}v\d+|local-[0-9a-f]{12})#\d+$/
 const BRACKET = /^\[([^[\]]+)\]/
 const LINK = /^\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)/
 const HEADING = /^(#{1,4})\s+(.*)$/

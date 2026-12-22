@@ -63,3 +63,11 @@
   width: 15px;
   height: 15px;
 }
+
+.countdown {
+  flex: none;
+  align-self: center;
+  color: var(--warn);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

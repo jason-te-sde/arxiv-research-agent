@@ -23,8 +23,14 @@ export function useConversation() {
       const ctrl = new AbortController()
       controller.current = ctrl
       try {
-        for await (const event of ask(question, session.current, ctrl.signal)) {
+        const opened = () => update(id, { type: 'opened', at: Date.now() })
+        for await (const event of ask(question, session.current, ctrl.signal, opened)) {
           if (event.kind === 'final') session.current = event.session_id
+          // The run is over at its final or error event; the next question need not
+          // wait for the connection to close.
+          if ((event.kind === 'final' || event.kind === 'error') && controller.current === ctrl) {
+            controller.current = null
+          }
           update(id, { type: 'event', event, at: Date.now() })
         }
         // The stream closed without a final answer: the connection ended early.

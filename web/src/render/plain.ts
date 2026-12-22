@@ -1,6 +1,6 @@
 import type { Citation } from '../api/types'
 import { arxivLinks } from './links'
-import { numberCitations, parseAnswer } from './markdown'
+import { PASSAGE_ID, numberCitations, parseAnswer } from './markdown'
 
 const BRACKET = /\[([^[\]]+)\]/g
 
@@ -10,7 +10,7 @@ export function answerAsText(answer: string, citations: Citation[]): string {
   const numbers = numberCitations(parseAnswer(answer), new Set(byId.keys()))
   const body = answer.replace(BRACKET, (whole, inner: string) => {
     const ids = inner.split(/[;,]/).map((s) => s.trim())
-    if (!ids.every((id) => /#\d+$/.test(id))) return whole
+    if (!ids.every((id) => PASSAGE_ID.test(id))) return whole
     return ids.map((id) => `[${numbers.get(id) ?? '?'}]`).join('')
   })
   const sources = [...numbers.entries()].map(([id, n]) => {

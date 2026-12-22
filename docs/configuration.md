@@ -51,7 +51,10 @@ Each question leaves one record: the time, a keyed hash of the client address
 event and in total, model calls, input and output tokens, and the cost when a
 price is set. The question text and the address itself are never stored.
 `arxiv-agent usage FILE` summarizes a record file: distinct clients,
-questions by outcome, p50 and p95 latency, tokens and cost.
+questions by outcome, p50 and p95 latency, tokens and cost. With any of these
+settings on, `arxiv-agent serve` turns off the uvicorn access log, which would
+otherwise print every client address. A hosting platform's own request logs
+are outside the service's control.
 
 With `ARXIV_AGENT_PROVIDER=anthropic`, the Anthropic SDK reads its key from
 `ANTHROPIC_API_KEY`. Requests carry no sampling parameters and opt into

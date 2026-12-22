@@ -104,6 +104,12 @@ def cmd_usage(log: Path, as_json: bool, out: TextIO) -> int:
     return 0
 
 
+def serve_options(public: bool) -> dict[str, Any]:
+    """uvicorn options. The client address comes from the demo policy, not uvicorn,
+    and a public service keeps addresses out of the access log."""
+    return {"proxy_headers": False, "access_log": not public}
+
+
 def _dispatch(
     args: argparse.Namespace, settings: Settings, env: Mapping[str, str]
 ) -> int:  # pragma: no cover
@@ -124,7 +130,7 @@ def _dispatch(
         app = create_app(
             runtime.Runtime.from_settings(settings, allow_fetch=settings.allow_ingest), policy
         )
-        uvicorn.run(app, host=args.host, port=args.port, proxy_headers=False)
+        uvicorn.run(app, host=args.host, port=args.port, **serve_options(policy is not None))
         return 0
     if args.command == "mcp":
         return _serve_mcp(settings)

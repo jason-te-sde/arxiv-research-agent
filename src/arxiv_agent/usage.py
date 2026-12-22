@@ -19,12 +19,26 @@ USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_tokens", "reasoning_t
 class UsageCounter(BaseCallbackHandler):
     """Sums the token usage providers report, over every chat model call it sees."""
 
+    # Called in the event loop rather than a worker thread, so the usage of a
+    # request cut short is counted before the request settles.
+    run_inline = True
+
     def __init__(self) -> None:
         self._lock = threading.Lock()  # tools may call the model from a worker thread
         self.totals = dict.fromkeys(USAGE_KEYS, 0)
         self.calls = 0
 
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:  # noqa: ARG002
+        self._count(response)
+
+    def on_llm_error(self, error: BaseException, **kwargs: Any) -> None:  # noqa: ARG002
+        # A stream cut short (the client stopped) ends here with what arrived so
+        # far; the provider bills those tokens too.
+        response = kwargs.get("response")
+        if isinstance(response, LLMResult):
+            self._count(response)
+
+    def _count(self, response: LLMResult) -> None:
         for generations in response.generations:
             for generation in generations:
                 if not isinstance(generation, ChatGeneration):

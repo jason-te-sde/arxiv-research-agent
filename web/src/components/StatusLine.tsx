@@ -7,6 +7,8 @@ export const COLD_START_MS = 4000
 
 function phase(turn: Turn, now: number): string {
   if (turn.status === 'waiting') {
+    // Once the service has answered, a quiet spell is the model thinking.
+    if (turn.openedAt !== undefined) return 'Thinking…'
     return now - turn.startedAt < COLD_START_MS
       ? 'Connecting…'
       : 'Waking the server. The first question after a quiet spell can take up to half a minute.'

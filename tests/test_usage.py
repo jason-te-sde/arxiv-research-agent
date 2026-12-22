@@ -32,3 +32,18 @@ def test_cost_usd() -> None:
     assert cost_usd(totals, (0.10, 0.50)) == pytest.approx(1.10)
     assert cost_usd(totals, (0.0, 0.0)) == 0.0
     assert cost_usd(totals, None) is None
+
+
+def test_counter_counts_a_call_cut_short() -> None:
+    # A cancelled stream ends in on_llm_error with the partial response; the
+    # provider still bills the tokens it processed.
+    counter = UsageCounter()
+    counter.on_llm_error(RuntimeError("cancelled"), response=_result(5000, 20))
+    assert counter.totals["input_tokens"] == 5000
+    assert counter.calls == 1
+
+
+def test_counter_runs_inline() -> None:
+    # Run in the event loop, not a worker thread, so a cancelled request's usage
+    # is counted before the request settles.
+    assert UsageCounter().run_inline is True

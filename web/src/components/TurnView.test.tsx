@@ -55,7 +55,9 @@ describe('TurnView', () => {
   it('limited turn counts down and clears', () => {
     const error = new ApiError('rate_limited', 'Too many questions.', { retryAfter: 3 })
     const { onRetry } = show(turn({ status: 'limited', error, endedAt: Date.now() }))
-    expect(screen.getByText(/try again in 3 s/i)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/you can ask again at/i)
+    // The ticking number is shown but not re-announced every second.
+    expect(screen.getByText('3 s')).toHaveAttribute('aria-hidden', 'true')
     act(() => vi.advanceTimersByTime(3000))
     expect(screen.getByText(/you can ask again/i)).toBeInTheDocument()
     act(() => screen.getByRole('button', { name: /ask again/i }).click())
@@ -63,7 +65,7 @@ describe('TurnView', () => {
   })
 
   it('daily limit shows the local reset time and a way to run it yourself', () => {
-    const resetsAt = new Date('2026-12-23T00:00:00Z')
+    const resetsAt = new Date(Date.now() + 5 * 3600_000)
     show(turn({ status: 'limited', error: new ApiError('daily_limit', 'Quota.', { resetsAt }) }))
     const local = resetsAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     expect(screen.getByText(new RegExp(local.replace(/\s/g, '\\s'), 'i'))).toBeInTheDocument()
@@ -71,6 +73,25 @@ describe('TurnView', () => {
       'href',
       expect.stringContaining('github.com/jason-te-sde/arxiv-research-agent'),
     )
+  })
+
+  it('reads a long wait in hours and minutes', () => {
+    const error = new ApiError('rate_limited', 'Too many questions.', { retryAfter: 85123 })
+    show(turn({ status: 'limited', error, endedAt: Date.now() }))
+    expect(screen.getByText('23 h 39 min')).toBeInTheDocument()
+  })
+
+  it('daily limit lets the visitor ask again once it has reset', () => {
+    const resetsAt = new Date(Date.now() - 60_000)
+    show(turn({ status: 'limited', error: new ApiError('daily_limit', 'Quota.', { resetsAt }) }))
+    expect(screen.getByText(/you can ask again now/i)).toBeInTheDocument()
+    expect(screen.queryByText(/\(in /)).not.toBeInTheDocument()
+  })
+
+  it('does not call a warm server cold once the connection is open', () => {
+    show(turn({ status: 'waiting', startedAt: Date.now(), openedAt: Date.now() }))
+    act(() => vi.advanceTimersByTime(5000))
+    expect(screen.getByRole('status')).toHaveTextContent(/thinking/i)
   })
 
   it('offers a retry after a dropped connection', async () => {

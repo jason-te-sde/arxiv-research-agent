@@ -10,3 +10,7 @@ it('replaces passage ids with numbers and lists the sources', () => {
       `[2] ${reflexion.title}, p. 4, https://arxiv.org/abs/2303.11366v4`,
   )
 })
+
+it('leaves brackets that are not passage ids alone', () => {
+  expect(answerAsText('See [issue #12] and [1].', [])).toBe('See [issue #12] and [1].')
+})

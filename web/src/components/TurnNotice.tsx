@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { REPO_URL } from './Header'
 import { AlertIcon, ClockIcon, InfoIcon, RetryIcon } from './icons'
+import { clockTime, formatWait } from '../render/time'
 import { useNow } from '../state/useNow'
 import type { Turn } from '../state/turn'
 import styles from './TurnNotice.module.css'
@@ -44,9 +45,19 @@ function RateLimit({ turn, onRetry }: { turn: Turn; onRetry: () => void }) {
   const now = useNow(true)
   const left = Math.ceil(wait - (now - since) / 1000)
   if (left > 0) {
+    // The alert's words stay fixed so screen readers announce them once; the
+    // ticking number beside them is for the eye only.
+    const at = clockTime(new Date(since + wait * 1000))
     return (
-      <Notice tone="warn">
-        Questions are coming in quickly from your network. Try again in {left} s.
+      <Notice
+        tone="warn"
+        action={
+          <span className={styles.countdown} aria-hidden="true">
+            {formatWait(left)}
+          </span>
+        }
+      >
+        Questions are coming in quickly from your network. You can ask again at {at}.
       </Notice>
     )
   }
@@ -57,20 +68,27 @@ function RateLimit({ turn, onRetry }: { turn: Turn; onRetry: () => void }) {
   )
 }
 
-function relative(ms: number): string {
-  const minutes = Math.max(1, Math.round(ms / 60000))
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return h ? `${h} h ${m} min` : `${m} min`
-}
-
-function DailyLimit({ resetsAt }: { resetsAt: Date }) {
-  const time = resetsAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const now = useNow(true, 60000)
+function DailyLimit({ resetsAt, onRetry }: { resetsAt: Date; onRetry: () => void }) {
+  const now = useNow(true, 30_000)
+  const left = Math.ceil((resetsAt.getTime() - now) / 1000)
+  if (left <= 0) {
+    return (
+      <Notice tone="info" action={<RetryButton onRetry={onRetry} label="Ask again" />}>
+        The daily quota has reset. You can ask again now.
+      </Notice>
+    )
+  }
   return (
-    <Notice tone="warn">
-      This demo has used today's question quota. It resets at {time} your time (in{' '}
-      {relative(resetsAt.getTime() - now)}). You can also{' '}
+    <Notice
+      tone="warn"
+      action={
+        <span className={styles.countdown} aria-hidden="true">
+          {formatWait(left)}
+        </span>
+      }
+    >
+      This demo has used today's question quota. It resets at {clockTime(resetsAt)} your time.
+      You can also{' '}
       <a href={`${REPO_URL}#quick-start`} target="_blank" rel="noreferrer">
         run it yourself
       </a>{' '}
@@ -97,7 +115,7 @@ export function TurnNotice({ turn, onRetry }: { turn: Turn; onRetry: () => void 
     return <RateLimit turn={turn} onRetry={onRetry} />
   }
   if (status === 'limited' && error && 'resetsAt' in error && error.resetsAt) {
-    return <DailyLimit resetsAt={error.resetsAt} />
+    return <DailyLimit resetsAt={error.resetsAt} onRetry={onRetry} />
   }
   if (status === 'failed' && error) {
     if (error.kind === 'invalid') {

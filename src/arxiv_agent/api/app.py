@@ -26,7 +26,7 @@ from sse_starlette import EventSourceResponse
 
 from arxiv_agent import __version__
 from arxiv_agent.agent.events import Final, Token
-from arxiv_agent.api.limits import client_ip, next_utc_midnight, utc_day
+from arxiv_agent.api.limits import client_ip, format_wait, next_utc_midnight, utc_day
 from arxiv_agent.api.policy import DemoPolicy
 from arxiv_agent.api.request_log import RequestRecord, hash_client
 from arxiv_agent.ingest.arxiv_client import normalize_arxiv_id
@@ -114,12 +114,15 @@ def _refusal(visit: _Visit) -> JSONResponse | None:
     """A 429 when this client or the whole demo is over its limit, else None (and the
     question is counted against the daily quota)."""
     policy = visit.policy
-    ip_key = visit.client
-    for window in (policy.per_minute, policy.per_day):
-        wait = window.hit(ip_key) if window is not None else None
+    key = visit.client
+    windows = [w for w in (policy.per_minute, policy.per_day) if w is not None]
+    # Peek first and count only an admitted question: a refused attempt must not
+    # use up the client's allowance.
+    for window in windows:
+        wait = window.peek(key)
         if wait is not None:
             policy.sink.write(visit.record("rate_limited"))
-            message = f"Too many questions from your network. Try again in {wait} seconds."
+            message = f"Too many questions from your network. Try again in {format_wait(wait)}."
             return JSONResponse(
                 {"error": "rate_limited", "message": message, "retry_after": wait},
                 status_code=429,
@@ -141,6 +144,8 @@ def _refusal(visit: _Visit) -> JSONResponse | None:
             status_code=429,
             headers={"Retry-After": str(wait)},
         )
+    for window in windows:
+        window.add(key)
     return None
 
 
@@ -206,7 +211,10 @@ def create_app(runtime: Runtime, policy: DemoPolicy | None = None) -> FastAPI:
         visit: _Visit | None = None
         if policy is not None:
             peer = http.client.host if http.client else None
-            ip = client_ip(http.headers.get("x-forwarded-for"), peer, policy.proxy_hops)
+            # Repeated header lines combine into one list (RFC 9110); a proxy may add
+            # its own line rather than append to the client's.
+            forwarded = ", ".join(http.headers.getlist("x-forwarded-for")) or None
+            ip = client_ip(forwarded, peer, policy.proxy_hops)
             visit = _Visit(policy, runtime.model, ip)
             refusal = await run_in_threadpool(_refusal, visit)
             if refusal is not None:

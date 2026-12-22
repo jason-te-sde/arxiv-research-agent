@@ -27,11 +27,14 @@ export interface Turn {
   final?: FinalEvent
   error?: TurnError
   startedAt: number
+  /** When the service accepted the question (response headers arrived). */
+  openedAt?: number
   firstEventAt?: number
   endedAt?: number
 }
 
 export type TurnAction =
+  | { type: 'opened'; at: number }
   | { type: 'event'; event: AgentEvent; at: number }
   | { type: 'failed'; error: ApiError; at: number }
   | { type: 'stopped'; at: number }
@@ -74,6 +77,8 @@ function onEvent(turn: Turn, event: AgentEvent, at: number): Turn {
 export function turnReducer(turn: Turn, action: TurnAction): Turn {
   if (!isLive(turn)) return turn
   switch (action.type) {
+    case 'opened':
+      return { ...turn, openedAt: turn.openedAt ?? action.at }
     case 'event':
       return onEvent(turn, action.event, action.at)
     case 'failed': {

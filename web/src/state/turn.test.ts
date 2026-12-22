@@ -27,6 +27,11 @@ describe('turnReducer', () => {
     expect(next.firstEventAt).toBe(100)
   })
 
+  it('notes when the connection opens without leaving waiting', () => {
+    const turn = turnReducer(newTurn('t1', 'q', 0), { type: 'opened', at: 50 })
+    expect(turn).toMatchObject({ status: 'waiting', openedAt: 50 })
+  })
+
   it('appends tokens to the draft', () => {
     const turn = play([
       { kind: 'token', iteration: 1, text: 'Hel' },

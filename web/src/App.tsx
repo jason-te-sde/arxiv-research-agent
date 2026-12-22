@@ -7,6 +7,7 @@ import { EmptyState } from './components/EmptyState'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { TurnView } from './components/TurnView'
+import { formatWait } from './render/time'
 import { useConversation } from './state/useConversation'
 import { useNow } from './state/useNow'
 
@@ -22,7 +23,7 @@ function useBlockedReason(turns: ReturnType<typeof useConversation>['turns']): s
   }
   const wait = 'retryAfter' in limited.error ? (limited.error.retryAfter ?? 0) : 0
   const left = Math.ceil(wait - (now - (limited.endedAt ?? limited.startedAt)) / 1000)
-  return left > 0 ? `You can ask again in ${left} s.` : undefined
+  return left > 0 ? `You can ask again in ${formatWait(left)}.` : undefined
 }
 
 export function App() {

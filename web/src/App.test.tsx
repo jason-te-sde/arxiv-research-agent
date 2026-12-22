@@ -42,3 +42,32 @@ it('asks, streams the answer with sources, and threads a follow-up', async () =>
   await userEvent.click(screen.getByRole('button', { name: /new conversation/i }))
   expect(screen.getByRole('heading', { name: /ask the research literature/i })).toBeInTheDocument()
 })
+
+it('accepts the next question as soon as the answer is final', async () => {
+  const encoder = new TextEncoder()
+  const final = {
+    kind: 'final', answer: 'Done.', citations: [], unverified_citations: [],
+    fallback: false, reason: null, iterations: 1, session_id: 's',
+  }
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    if (String(input).endsWith('/healthz')) {
+      return new Response(JSON.stringify({ status: 'ok', papers: 65, model: 'm' }))
+    }
+    // The final event arrives, but the stream stays open a little longer.
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`event: final\ndata: ${JSON.stringify(final)}\n\n`))
+      },
+    })
+    return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<App />)
+  const box = screen.getByRole('textbox', { name: /question/i })
+  await userEvent.type(box, 'first{Enter}')
+  await screen.findByText('Done.')
+  await userEvent.type(box, 'second{Enter}')
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/query'))).toHaveLength(2),
+  )
+})
