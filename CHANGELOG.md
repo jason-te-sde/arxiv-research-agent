@@ -19,3 +19,6 @@
   Pro) on the test set with the same local judge, under a protocol
   committed before the runs. The dashboard keeps the local agent as its
   headline and names the agent of every run.
+- A shorter README. The pipeline notes moved to `docs/architecture.md`,
+  the MCP server details to `docs/mcp.md`, and the full results summary to
+  the top of `docs/evaluation.md`.
