@@ -11,7 +11,7 @@ The shipped corpus is 65 papers on LLM agents, tool use, planning and retrieval 
 
 - PDF ingestion with text cleanup and 512-token chunks counted in the embedder's own tokenizer.
 - Two-stage retrieval: all-MiniLM-L6-v2 over Chroma returns 20 candidates, and ms-marco-MiniLM-L-6-v2 reranks them to 5.
-- A ReAct agent with four tools (`search_papers`, `summarize_paper`, `fetch_paper`, `compare_papers`), a budget of three model calls and a retrieval-only fallback.
+- A ReAct agent built as a LangGraph state graph, with four tools (`search_papers`, `summarize_paper`, `fetch_paper`, `compare_papers`), a budget of three model calls and a retrieval-only fallback.
 - Citations verified against the retrieved passages.
 - A FastAPI service with a streaming `/query` endpoint, arXiv and PDF ingestion, and an evaluation dashboard.
 - A React and TypeScript web app that streams the agent's steps and answer; each citation opens the passage it cites.
