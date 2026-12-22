@@ -62,3 +62,50 @@ variation; B − A is read against it.
   come from sampling as well as from the orchestration.
 - **Latency.** Both runs share a fanless laptop whose speed depends on its
   temperature; latency is reported, not compared.
+
+## Results
+
+Runs `20261222T204248Z-answers-test` (A, the loop, commit `63c8753`) and
+`20261222T210149Z-answers-test` (B, the graph, commit `24fb88c`), on
+2026-12-22, one after the other. Each recorded every question in one pass,
+with no interruption or retry.
+
+### Answers
+
+The two runs are identical. On all 30 questions, run B's answer, retrieved
+passages, citations, tool calls and their arguments, iterations, fallbacks,
+prompt sizes and token counts equal run A's, character for character.
+
+Run A in turn equals the reported run `20261029T133547Z-answers-test` on
+every field that run recorded (it predates the per-question token count).
+The floor for run-to-run variation that B − A was to be read against is
+therefore zero on this build: Ollama samples deterministically from seed 0,
+and the graph sends the model the same messages in the same order as the
+loop did.
+
+| run | fallbacks | mean iterations | cited answers | unverified citations | largest prompt | median latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| A, loop | 0 | 2.93 | 28 of 30 | 0 | 7,037 tokens | 32.0 s |
+| B, graph | 0 | 2.93 | 28 of 30 | 0 | 7,037 tokens | 35.5 s |
+
+### Retrieval during the run
+
+The passages are the same in all three runs, so the model-free measure is
+the local agent's row in the [hosted-agent
+results](evaluation-hosted-agents.md#retrieval-during-the-run-model-free):
+a passage from a right paper on 29 of 30 questions, a passage holding an
+evidence quote on 18, every evidence quote on 17.
+
+### Judged scores
+
+The judge passes take hours on the laptop (one scoring job at a time, each
+up to 15 minutes); their scores are added here when both have finished.
+With identical answers and passages and a judge that decodes greedily from
+seed 0, a difference between A's and B's scores could only come from the
+judge.
+
+### Departures
+
+The project's tests (about 30 seconds each) and package installs ran
+several times during both answers runs, on the same CPU as retrieval and
+the agent model. This moves latency only; the answers are identical.
