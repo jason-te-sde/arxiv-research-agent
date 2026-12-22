@@ -1,0 +1,153 @@
+{
+ "source": "eval/runs/20261208T095719Z-answers-test/answers.jsonl",
+ "model": "kimi-k3.1-pro",
+ "answers": [
+  {
+   "id": "C01",
+   "question": "In Reflexion's modular formulation, which three models are used and what does each one do?",
+   "answer": "Reflexion’s modular formulation uses three distinct models [2303.11366v4#6]:\n\n- **Actor (\\(M_a\\))**: An LLM that generates text and actions conditioned on environment observations, with memory providing additional context. It can use generation strategies such as Chain-of-Thought or ReAct. [2303.11366v4#7]\n- **Evaluator (\\(M_e\\))**: Assesses the Actor’s generated trajectory and assigns a reward score reflecting task performance. Depending on the task, this may use exact-match grading, predefined heuristics, or another LLM. [2303.11366v4#7]\n- **Self-Reflection model (\\(M_{sr}\\))**: Converts the trajectory and reward signal into specific verbal feedback about what went wrong and how to improve. This feedback is stored in memory and used by the Actor to guide subsequent trials. [2303.11366v4#8]",
+   "citations": [
+    {
+     "id": "2303.11366v4#6",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 3,
+     "text": "Programming Several past and recent works employ variations of test-driven development or code debugging practices. AlphaCode [ 14] evaluates a set of generations on hidden test cases. CodeT [5] uses self-generated unit tests that are used to score generated function implementations. Self-Debugging [7] employs a debugging component that is used to improve existing implementations given feedback from a code execution environment. CodeRL [12] sets the problem in an RL framework using an actor-critic setup to debug programs given feedback from an execution environment. AlphaCode, Self-Debugging and CodeRL are effective in fixing less-complex program bugs, but they rely upon ground truth test cases that invalidate pass@1 eligibility, and do not use self-reflection to bridge the gap between error identification and implementation improvement. CodeT does not access hidden test cases but does not implement a self-learning step to improve code writing. 3 Reflexion: reinforcement via verbal reflection We develop a modular formulation for Reflexion, utilizing three distinct models: an Actor, denoted as Ma, which generates text and actions; anEvaluator model, represented by Me, that scores the outputs produced by Ma; and a Self-Reflection model, denoted as Msr, which generates verbal reinforcement cues to assist the Actor in self-improvement. We provide a detailed description of each of these models and subsequently elucidate their collaborative functioning within the Reflexion framework.\n\nActionObs / Reward Trajectory (short-term memory) Experience (long-term memory) Self-reflection (LM) Agent Actor (LM) Environment Evaluator (LM) External feedback Internal feedback Reflective text Algorithm 1 Reinforcement via self-reflection Initialize Actor, Evaluator, Self-Reflection:"
+    },
+    {
+     "id": "2303.11366v4#7",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 4,
+     "text": "Ma, Me, Msr Initialize policy πθ(ai|si), θ = {Ma, mem} Generate initial trajectory using πθ Evaluate τ0 using Me Generate initial self-reflection sr0 using Msr Set mem ← [sr0] Set t = 0 while Me not pass or t <max trials do Generate τt = [a0, o0, . . . ai, oi] using πθ Evaluate τt using Me Generate self-reflection srt using Msr Append srt to mem Increment t end while return Figure 2: (a) Diagram of Reflexion. (b) Reflexion reinforcement algorithm Actor The Actor is built upon a large language model (LLM) that is specifically prompted to generate the necessary text and actions conditioned on the state observations. Analogous to traditional policy-based RL setups, we sample an action or generation, at, from the current policy πθ at time t, receive an observation from the environmentot. We explore various Actor models, including Chain of Thought [26] and ReAct [30]. These diverse generation models allow us to explore different aspects of text and action generation within the Reflexion framework, providing valuable insights into their performance and effectiveness. In addition, we also add a memory component mem that provides additional context to this agent. This adaption was inspired by Brooks et al. [3], who suggest a policy iteration approach using in-context learning. Details on how this is populated are provided below. Evaluator The Evaluator component of the Reflexion framework plays a crucial role in assessing the quality of the generated outputs produced by the Actor. It takes as input a generated trajectory and computes a reward score that reflects its performance within the given task context. Defining effective value and reward functions that apply to semantic spaces is difficult, so we investigate several variants of the Evaluator model. For reasoning tasks, we explore reward functions based on exact match (EM) grading, ensuring that the generated output aligns closely with the expected solution. In decision-making tasks, we employ pre-defined heuristic functions that are tailored to specific evaluation criteria. Additionally, we experiment with using a different instantiation of an LLM itself as an Evaluator, generating rewards for decision-making and programming tasks."
+    },
+    {
+     "id": "2303.11366v4#8",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 1,
+     "text": "In decision-making tasks, we employ pre-defined heuristic functions that are tailored to specific evaluation criteria. Additionally, we experiment with using a different instantiation of an LLM itself as an Evaluator, generating rewards for decision-making and programming tasks. This multi-faceted approach to Evaluator design allows us to examine different strategies for scoring generated outputs, offering insights into their effectiveness and suitability across a range of tasks. Self-reflection The Self-Reflection model instantiated as an LLM, plays a crucial role in the Reflexion framework by generating verbal self-reflections to provide valuable feedback for future trials. Given a sparse reward signal, such as a binary success status (success/fail), the current trajectory, and its persistent memory mem, the self-reflection model generates nuanced and specific feedback. This feedback, which is more informative than scalar rewards, is then stored in the agent’s memory (mem). For instance, in a multi-step decision-making task, when the agent receives a failure signal, it can infer that a specific action ai led to subsequent incorrect actions ai+1 and ai+2. The agent can then verbally state that it should have taken a different action, a′i, which would have resulted in a′i+1 and a′i+2, and store this experience in its memory. In subsequent trials, the agent can leverage its past experiences to adapt its decision-making approach at time t by choosing action a′i. This iterative process of trial, error, self-reflection, and persisting memory enables the agent to rapidly improve its decision-making ability in various environments by utilizing informative feedback signals. Memory Core components of the Reflexion process are the notion of short-term and long-term memory. At inference time, the Actor conditions its decisions on short and long-term memory, similar"
+    }
+   ],
+   "unverified_citations": [],
+   "fallback": false,
+   "reason": null,
+   "iterations": 2,
+   "tools": [
+    "search_papers"
+   ],
+   "tool_args": [
+    {
+     "arxiv_id": "2303.11366v4",
+     "query": "Reflexion modular formulation three models Actor model Evaluator model Self-Reflection model roles trajectory heuristic feedback"
+    }
+   ]
+  },
+  {
+   "id": "C07",
+   "question": "How does Voyager's self-verification differ from the self-reflection used in Reflexion?",
+   "answer": "Voyager **combines success checking and failure diagnosis in one critic**, whereas Reflexion **separates evaluation from reflective learning across trials**:\n\n- **Voyager:** A separate GPT-4 agent receives the current Minecraft state and proposed task, determines whether the generated program succeeded, and—if not—provides a critique suggesting how to complete it. This avoids manually writing a success checker for every curriculum-generated task. [2305.16291v2#9] Its verdict and critique operate within an iterative code-refinement loop alongside environment feedback and interpreter errors; the previous code and feedback are included in the next GPT-4 prompt until self-verification passes. [2305.16291v2#7][2305.16291v2#9] Voyager therefore describes its mechanism as more comprehensive than self-reflection because it both **checks success and reflects on mistakes**. [2305.16291v2#9]\n\n- **Reflexion:** An **Evaluator** first scores the Actor’s trajectory—using task-dependent methods such as exact match, heuristics, or another LLM—while a distinct **Self-Reflection** LLM turns the trajectory, often sparse success/failure reward, and persistent memory into specific verbal feedback. [2303.11366v4#7][2303.11366v4#8] That reflection is stored in long-term memory and supplied to the Actor in subsequent trials, creating a trial–error–reflection loop rather than merely critiquing the current program. [2303.11366v4#8][2303.11366v4#9]\n\n**In short:** Voyager’s self-verification is a task-success gate plus immediate, state-grounded coding critique; Reflexion’s self-reflection converts a separately computed evaluation into reusable verbal experience that guides future attempts. [2305.16291v2#9][2303.11366v4#9]",
+   "citations": [
+    {
+     "id": "2305.16291v2#9",
+     "arxiv_id": "2305.16291v2",
+     "title": "Voyager: An Open-Ended Embodied Agent with Large Language Models",
+     "page": 5,
+     "text": "2.3 Iterative Prompting Mechanism We introduce an iterative prompting mechanism for self-improvement through three types of feedback: (1) Environment feedback, which illustrates the intermediate progress of program execution (Fig. 5, left). For example, “I cannot make an iron chestplate because I need: 7 more iron ingots ” highlights the cause of failure in crafting an iron chestplate. We use bot.chat() inside control primitive APIs to generate environment feedback and prompt GPT-4 to use this function as well during code generation; (2) Execution errors from the program interpreter that reveal any invalid operations or syntax errors in programs, which are valuable for bug fixing (Fig. 5, right); (3) Self-verification for checking task success. Instead of manually coding success checkers for each new task proposed by the automatic curriculum, we instantiate another GPT-4 agent for self-verification. By providing VOYAGER’s current state and the task to GPT-4, we ask it to act as a critic [ 47–49] and inform us whether the program achieves the task. In addition, if the task fails, it provides a critique by suggesting how to complete the task (Fig. 6). Hence, our self-verification is more comprehensive than self-reflection [30] by both checking success and reflecting on mistakes.\n\nDuring each round of code generation, we execute the generated program to obtain environment feedback and execution errors from the code interpreter, which are incorporated into GPT-4’s prompt for the next round of code refinement. This iterative process repeats until self-verification validates"
+    },
+    {
+     "id": "2305.16291v2#7",
+     "arxiv_id": "2305.16291v2",
+     "title": "Voyager: An Open-Ended Embodied Agent with Large Language Models",
+     "page": 1,
+     "text": "The input prompt to GPT-4 consists of the following components: (1) Guidelines for code generation , such as “ Your function will be reused for building more complex functions. Therefore, you should make it generic and reusable. ”; (2) Control primitive APIs, and relevant skills retrieved from the skill library, which are crucial for in-context learning [36–38] to work well; (3) The generated code from the last round, environment feedback, execution errors, and critique, based on which GPT-4 can self-improve (Sec. 2.3); (4) The agent’s current state , including inventory, equipment, nearby blocks and entities, biome, time, health and hunger bars, and position;"
+    },
+    {
+     "id": "2303.11366v4#7",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 4,
+     "text": "Ma, Me, Msr Initialize policy πθ(ai|si), θ = {Ma, mem} Generate initial trajectory using πθ Evaluate τ0 using Me Generate initial self-reflection sr0 using Msr Set mem ← [sr0] Set t = 0 while Me not pass or t <max trials do Generate τt = [a0, o0, . . . ai, oi] using πθ Evaluate τt using Me Generate self-reflection srt using Msr Append srt to mem Increment t end while return Figure 2: (a) Diagram of Reflexion. (b) Reflexion reinforcement algorithm Actor The Actor is built upon a large language model (LLM) that is specifically prompted to generate the necessary text and actions conditioned on the state observations. Analogous to traditional policy-based RL setups, we sample an action or generation, at, from the current policy πθ at time t, receive an observation from the environmentot. We explore various Actor models, including Chain of Thought [26] and ReAct [30]. These diverse generation models allow us to explore different aspects of text and action generation within the Reflexion framework, providing valuable insights into their performance and effectiveness. In addition, we also add a memory component mem that provides additional context to this agent. This adaption was inspired by Brooks et al. [3], who suggest a policy iteration approach using in-context learning. Details on how this is populated are provided below. Evaluator The Evaluator component of the Reflexion framework plays a crucial role in assessing the quality of the generated outputs produced by the Actor. It takes as input a generated trajectory and computes a reward score that reflects its performance within the given task context. Defining effective value and reward functions that apply to semantic spaces is difficult, so we investigate several variants of the Evaluator model. For reasoning tasks, we explore reward functions based on exact match (EM) grading, ensuring that the generated output aligns closely with the expected solution. In decision-making tasks, we employ pre-defined heuristic functions that are tailored to specific evaluation criteria. Additionally, we experiment with using a different instantiation of an LLM itself as an Evaluator, generating rewards for decision-making and programming tasks."
+    },
+    {
+     "id": "2303.11366v4#8",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 1,
+     "text": "In decision-making tasks, we employ pre-defined heuristic functions that are tailored to specific evaluation criteria. Additionally, we experiment with using a different instantiation of an LLM itself as an Evaluator, generating rewards for decision-making and programming tasks. This multi-faceted approach to Evaluator design allows us to examine different strategies for scoring generated outputs, offering insights into their effectiveness and suitability across a range of tasks. Self-reflection The Self-Reflection model instantiated as an LLM, plays a crucial role in the Reflexion framework by generating verbal self-reflections to provide valuable feedback for future trials. Given a sparse reward signal, such as a binary success status (success/fail), the current trajectory, and its persistent memory mem, the self-reflection model generates nuanced and specific feedback. This feedback, which is more informative than scalar rewards, is then stored in the agent’s memory (mem). For instance, in a multi-step decision-making task, when the agent receives a failure signal, it can infer that a specific action ai led to subsequent incorrect actions ai+1 and ai+2. The agent can then verbally state that it should have taken a different action, a′i, which would have resulted in a′i+1 and a′i+2, and store this experience in its memory. In subsequent trials, the agent can leverage its past experiences to adapt its decision-making approach at time t by choosing action a′i. This iterative process of trial, error, self-reflection, and persisting memory enables the agent to rapidly improve its decision-making ability in various environments by utilizing informative feedback signals. Memory Core components of the Reflexion process are the notion of short-term and long-term memory. At inference time, the Actor conditions its decisions on short and long-term memory, similar"
+    },
+    {
+     "id": "2303.11366v4#9",
+     "arxiv_id": "2303.11366v4",
+     "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+     "page": 5,
+     "text": "to the way that humans remember fine-grain recent details while also recalling distilled important experiences from long-term memory. In the RL setup, the trajectory history serves as the short-term memory while outputs from the Self-Reflection model are stored in long-term memory. These two memory components work together to provide context that is specific but also influenced by lessons learned over several trials, which is a key advantage of Reflexion agents over other LLM action choice works.\n\nThe Reflexion process Reflexion is formalized as an iterative optimization process in 1. In the first trial, the Actor produces a trajectory τ0 by interacting with the environment. The Evaluator then produces a score r0 which is computed as rt = Me(τ0). rt is only a scalar reward for trial t that improves as task-specific performance increases. After the first trial, to amplify r0 to a feedback form that can be used for improvement by an LLM, the Self-Reflection model analyzes the set of {τ0, r0} to produce a summary sr0 which is stored in the memory mem. srt is a verbal experience feedback for trial t. The Actor, Evaluator, and Self-Reflection models work together through trials in a loop until the Evaluator deems τt to be correct. As mentioned in 3, the memory component of Reflexion is crucial to its effectiveness. After each trial t, srt, is appended mem. In practice, we bound mem by a maximum number of stored experiences, Ω (usually set to 1-3) to adhere to max context LLM limitations.\n\n4 Experiments We evaluate various natural language RL setups on decision-making, reasoning, and code generation tasks. Specifically, we challenge an agent to perform search-based question answering on HotPotQA [28], multi-step tasks in common household environments in AlfWorld [24], and code writing tasks in competition-like environments with interpreters and compilers in HumanEval [ 6], MBPP [ 2], and LeetcodeHard, a new benchmark. Most notably, Reflexion improves performance over strong baselines by 22% in AlfWorld, 20% in HotPotQA, and 11% on HumanEval."
+    }
+   ],
+   "unverified_citations": [],
+   "fallback": false,
+   "reason": null,
+   "iterations": 2,
+   "tools": [
+    "search_papers",
+    "search_papers"
+   ],
+   "tool_args": [
+    {
+     "arxiv_id": "2305.16291v2",
+     "query": "Voyager self-verification iterative prompting environment feedback execution errors self verification GPT-4 inventory task completion skill library"
+    },
+    {
+     "arxiv_id": "2303.11366v4",
+     "query": "Reflexion self-reflection verbal reinforcement evaluator feedback episodic memory future trials Actor Evaluator Self-Reflection model"
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "question": "When tools are added one at a time to a tool-using LLM prompting system on a multi-hop QA task, how does accuracy trend overall, and what failure pattern did a qualitative study comparing the 2-tool and 7-tool systems reveal?",
+   "answer": "The provided passages do not contain the answer. They do not report an accuracy trend for incrementally adding tools on a multi-hop QA task or a qualitative failure analysis comparing 2-tool and 7-tool systems.",
+   "citations": [],
+   "unverified_citations": [],
+   "fallback": true,
+   "reason": "budget_exhausted",
+   "iterations": 3,
+   "tools": [
+    "search_papers",
+    "search_papers",
+    "search_papers",
+    "search_papers",
+    "search_papers",
+    "search_papers",
+    "search_papers",
+    "search_papers"
+   ],
+   "tool_args": [
+    {
+     "query": "\"2-tool\" \"7-tool\" multi-hop QA tools accuracy qualitative"
+    },
+    {
+     "query": "adding tools one at a time multi-hop question answering accuracy qualitative analysis tool use prompting"
+    },
+    {
+     "query": "tool ablation number of tools HotpotQA accuracy more tools failure qualitative study"
+    },
+    {
+     "query": "\"qualitative\" \"tools\" \"multi-hop\" prompting accuracy tools added"
+    },
+    {
+     "query": "\"seven tools\" LLM multi-hop QA accuracy"
+    },
+    {
+     "query": "ART human feedback multi-hop QA adding tools performance accuracy tool library"
+    },
+    {
+     "query": "\"2 tools\" \"7 tools\" language model agent"
+    },
+    {
+     "query": "HotpotQA \"tool\" \"qualitative analysis\" prompting tools accuracy"
+    }
+   ]
+  }
+ ]
+}

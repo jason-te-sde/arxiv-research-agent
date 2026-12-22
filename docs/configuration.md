@@ -20,6 +20,41 @@ Everything is set through environment variables; nothing is read from files.
 | `ARXIV_AGENT_K_CANDIDATES` | `20` | dense candidates passed to the reranker |
 | `ARXIV_AGENT_K_FINAL` | `5` | passages returned per search |
 | `ARXIV_AGENT_MAX_ITERATIONS` | `3` | model calls before falling back to direct retrieval |
+| `ARXIV_AGENT_MODEL_PRICE` | unset | `input,output` in USD per million tokens, for request records and the spend quota |
+
+## Public deployment
+
+These turn the service into something safe to put on the internet. Each is off
+until set.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ARXIV_AGENT_ALLOW_INGEST` | `true` | `false` turns off `/ingest`, `/ingest/pdf` and the agent's `fetch_paper` tool |
+| `ARXIV_AGENT_CORS_ORIGINS` | unset | comma-separated browser origins allowed to call the API, such as the web app's |
+| `ARXIV_AGENT_PROXY_HOPS` | `0` | trusted proxies in front of the service; the client address is the `X-Forwarded-For` entry the outermost one appended |
+| `ARXIV_AGENT_RATE_PER_MINUTE` | `0` (off) | questions per client address per minute |
+| `ARXIV_AGENT_RATE_PER_DAY` | `0` (off) | questions per client address per 24 hours |
+| `ARXIV_AGENT_DAILY_QUESTIONS` | `0` (off) | questions per UTC day, all clients together |
+| `ARXIV_AGENT_DAILY_USD` | `0` (off) | model spend per UTC day; needs `ARXIV_AGENT_MODEL_PRICE` |
+| `ARXIV_AGENT_USAGE_LOG` | unset | where request records go: a JSONL path, or `-` for standard output |
+| `ARXIV_AGENT_IP_HASH_KEY` | unset | a secret of 16 or more characters; required with `ARXIV_AGENT_USAGE_LOG` |
+
+The limits are checked before any model call. A refused question gets HTTP 429
+with `Retry-After` and a JSON body: `{"error": "rate_limited", "message", "retry_after"}`
+or `{"error": "daily_limit", "message", "resets_at"}`. Spend is added after
+each question from the token usage the provider reports, so questions already
+running when the quota is reached still finish.
+
+Each question leaves one record: the time, a keyed hash of the client address
+(HMAC-SHA256, 16 hex characters), the outcome (`answered`, `fallback`,
+`error`, `stopped`, `rate_limited` or `daily_limit`), the time to the first
+event and in total, model calls, input and output tokens, and the cost when a
+price is set. The question text and the address itself are never stored.
+`arxiv-agent usage FILE` summarizes a record file: distinct clients,
+questions by outcome, p50 and p95 latency, tokens and cost. With any of these
+settings on, `arxiv-agent serve` turns off the uvicorn access log, which would
+otherwise print every client address. A hosting platform's own request logs
+are outside the service's control.
 
 With `ARXIV_AGENT_PROVIDER=anthropic`, the Anthropic SDK reads its key from
 `ANTHROPIC_API_KEY`. Requests carry no sampling parameters and opt into

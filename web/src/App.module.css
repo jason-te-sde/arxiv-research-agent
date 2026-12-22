@@ -1,0 +1,41 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.skip {
+  position: absolute;
+  z-index: 30;
+  top: 8px;
+  left: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.main {
+  flex: 1;
+  width: min(760px, 100% - 32px);
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+.dock {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  padding: 20px 0 calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 24px);
+}
+
+.dockInner {
+  width: min(760px, 100% - 24px);
+  margin: 0 auto;
+}

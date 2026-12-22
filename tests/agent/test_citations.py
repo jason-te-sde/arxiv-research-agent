@@ -21,5 +21,5 @@ def test_ignores_brackets_that_are_not_chunk_ids() -> None:
 def test_verify_splits_seen_from_unseen() -> None:
     seen = {"2210.03629v3#4": chunk("2210.03629v3", 4, "body", title="ReAct", page=3)}
     verified, unverified = verify_citations(["2210.03629v3#4", "9999.99999v1#0"], seen)
-    assert verified == [Citation("2210.03629v3#4", "2210.03629v3", "ReAct", 3)]
+    assert verified == [Citation("2210.03629v3#4", "2210.03629v3", "ReAct", 3, "body")]
     assert unverified == ["9999.99999v1#0"]

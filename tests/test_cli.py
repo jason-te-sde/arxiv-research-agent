@@ -1,4 +1,5 @@
 import io
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -121,3 +122,23 @@ def test_eval_lists_answer_judge_and_dashboard(capsys: pytest.CaptureFixture[str
     out = capsys.readouterr().out
     for command in ("answers", "judge", "dashboard"):
         assert command in out
+
+
+def test_usage_command_prints_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from arxiv_agent.api.request_log import JsonlSink, RequestRecord
+
+    log = tmp_path / "requests.jsonl"
+    JsonlSink(log).write(
+        RequestRecord("2026-12-22T10:00:00Z", "a", "answered", 900, 5200, "m", 2, 10, 1, 0.0)
+    )
+    assert main(["usage", str(log)], env={}) == 0
+    assert "questions    1 (answered 1)" in capsys.readouterr().out
+    assert main(["usage", str(log), "--json"], env={}) == 0
+    assert json.loads(capsys.readouterr().out)["questions"] == 1
+
+
+def test_serve_keeps_addresses_out_of_the_access_log() -> None:
+    from arxiv_agent.cli import serve_options
+
+    assert serve_options(public=True)["access_log"] is False
+    assert serve_options(public=False)["access_log"] is True

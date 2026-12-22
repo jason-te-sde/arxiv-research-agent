@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -74,6 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve", help="run the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    usage = commands.add_parser(
+        "usage", help="summarize the service's request records (ARXIV_AGENT_USAGE_LOG)"
+    )
+    usage.add_argument("log", type=Path, help="a JSONL file of request records")
+    usage.add_argument("--json", action="store_true", help="print the summary as JSON")
     return parser
 
 
@@ -82,11 +88,31 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     args = parser.parse_args(argv)
     if args.command == "ingest" and args.pdf is not None and not args.title:
         parser.error("--pdf needs --title")
-    settings = Settings.from_env(os.environ if env is None else env)
-    return _dispatch(args, settings)
+    if args.command == "usage":
+        return cmd_usage(args.log, args.json, sys.stdout)
+    env = os.environ if env is None else env
+    settings = Settings.from_env(env)
+    return _dispatch(args, settings, env)
 
 
-def _dispatch(args: argparse.Namespace, settings: Settings) -> int:  # pragma: no cover
+def cmd_usage(log: Path, as_json: bool, out: TextIO) -> int:
+    from arxiv_agent.api.request_log import load_records
+    from arxiv_agent.usage_stats import format_summary, summarize
+
+    summary = summarize(load_records(log))
+    out.write(json.dumps(summary, indent=2) + "\n" if as_json else format_summary(summary))
+    return 0
+
+
+def serve_options(public: bool) -> dict[str, Any]:
+    """uvicorn options. The client address comes from the demo policy, not uvicorn,
+    and a public service keeps addresses out of the access log."""
+    return {"proxy_headers": False, "access_log": not public}
+
+
+def _dispatch(
+    args: argparse.Namespace, settings: Settings, env: Mapping[str, str]
+) -> int:  # pragma: no cover
     # Wiring only: every branch builds real models; the commands it calls are tested.
     from arxiv_agent import runtime
 
@@ -98,10 +124,13 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> int:  # pragma: n
         import uvicorn
 
         from arxiv_agent.api.app import create_app
+        from arxiv_agent.api.policy import policy_from_settings
 
-        uvicorn.run(
-            create_app(runtime.Runtime.from_settings(settings)), host=args.host, port=args.port
+        policy = policy_from_settings(settings, env)
+        app = create_app(
+            runtime.Runtime.from_settings(settings, allow_fetch=settings.allow_ingest), policy
         )
+        uvicorn.run(app, host=args.host, port=args.port, **serve_options(policy is not None))
         return 0
     if args.command == "mcp":
         return _serve_mcp(settings)

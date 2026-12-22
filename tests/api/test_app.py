@@ -1,5 +1,8 @@
+import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -7,11 +10,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from arxiv_agent.agent.events import AgentEvent
+from arxiv_agent.agent.events import AgentEvent, Token
 from arxiv_agent.agent.loop import ResearchAgent
 from arxiv_agent.agent.memory import ConversationMemory, SessionStore
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.api.app import create_app
+from arxiv_agent.api.limits import InMemoryLedger, SlidingWindow
+from arxiv_agent.api.policy import DemoPolicy
+from arxiv_agent.api.request_log import RequestRecord, hash_client
 from arxiv_agent.ingest.arxiv_client import ArxivClient
 from arxiv_agent.ingest.pipeline import Ingestor
 from arxiv_agent.retrieval.retriever import DenseRetriever
@@ -72,7 +78,7 @@ def make_runtime(tmp_path: Path, script: list[Any]) -> tuple[Runtime, ScriptedCh
 def test_health_reports_the_paper_count(tmp_path: Path) -> None:
     runtime, _ = make_runtime(tmp_path, [])
     response = TestClient(create_app(runtime)).get("/healthz")
-    assert response.json() == {"status": "ok", "papers": 1}
+    assert response.json() == {"status": "ok", "papers": 1, "model": ""}
 
 
 def test_papers_lists_what_is_stored(tmp_path: Path) -> None:
@@ -201,7 +207,11 @@ def test_the_real_runtime_wires_up(tmp_path: Path) -> None:
     settings = Settings.from_env({"ARXIV_AGENT_DATA_DIR": str(tmp_path)})
     runtime = Runtime.from_settings(settings, runs_dir=tmp_path / "runs")
     response = TestClient(create_app(runtime)).get("/healthz")
-    assert response.json() == {"status": "ok", "papers": 0}
+    assert response.json() == {
+        "status": "ok",
+        "papers": 0,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+    }
 
 
 def test_dashboard_renders_the_runs(tmp_path: Path) -> None:
@@ -240,3 +250,216 @@ def test_session_ids_outside_the_safe_alphabet_are_rejected(
         "/query", json={"question": "q", "session_id": session_id}
     )
     assert response.status_code == 422
+
+
+class ListSink:
+    def __init__(self) -> None:
+        self.records: list[RequestRecord] = []
+
+    def write(self, record: RequestRecord) -> None:
+        self.records.append(record)
+
+
+NOW = datetime(2026, 12, 22, 18, 30, tzinfo=UTC)
+
+
+def make_policy(sink: ListSink | None = None, **overrides: Any) -> DemoPolicy:
+    fields: dict[str, Any] = {
+        "cors_origins": (),
+        "proxy_hops": 1,
+        "per_minute": None,
+        "per_day": None,
+        "ledger": InMemoryLedger(),
+        "max_questions": 0,
+        "max_usd": 0.0,
+        "sink": sink if sink is not None else ListSink(),
+        "hash_key": b"test-key",
+        "price": (1.0, 2.0),
+        "now": lambda: NOW,
+    }
+    fields.update(overrides)
+    return DemoPolicy(**fields)
+
+
+def answering(tmp_path: Path, times: int = 1) -> Runtime:
+    script: list[Any] = []
+    for _ in range(times):
+        script += [call("search_papers", query="react"), say(f"It acts [{REACT}#0].")]
+    runtime, _ = make_runtime(tmp_path, script)
+    return runtime
+
+
+def test_health_reports_the_model(tmp_path: Path) -> None:
+    runtime, _ = make_runtime(tmp_path, [])
+    runtime.model = "some-model"
+    assert TestClient(create_app(runtime)).get("/healthz").json()["model"] == "some-model"
+
+
+def test_final_citations_carry_text(tmp_path: Path) -> None:
+    response = TestClient(create_app(answering(tmp_path))).post("/query", json={"question": "q"})
+    final = parse_sse(response.text)[-1][1]
+    assert final["citations"][0]["text"] == "react reasoning and acting"
+
+
+def test_query_rate_limited_per_ip(tmp_path: Path) -> None:
+    sink = ListSink()
+    policy = make_policy(sink, per_minute=SlidingWindow(1, 60))
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    headers = {"x-forwarded-for": "203.0.113.7"}
+    assert client.post("/query", json={"question": "q"}, headers=headers).status_code == 200
+    second = client.post("/query", json={"question": "q"}, headers=headers)
+    assert second.status_code == 429
+    assert second.headers["retry-after"] == "60"
+    assert second.json() == {
+        "error": "rate_limited",
+        "message": "Too many questions from your network. Try again in 1 minute.",
+        "retry_after": 60,
+    }
+    other = client.post(
+        "/query", json={"question": "q"}, headers={"x-forwarded-for": "198.51.100.1"}
+    )
+    assert other.status_code == 200
+    assert [r.outcome for r in sink.records] == ["answered", "rate_limited", "answered"]
+
+
+def test_per_day_limit_is_checked_too(tmp_path: Path) -> None:
+    sink = ListSink()
+    policy = make_policy(sink, per_day=SlidingWindow(1, 86400))
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    client.post("/query", json={"question": "q"})
+    assert client.post("/query", json={"question": "q"}).json()["error"] == "rate_limited"
+
+
+def test_daily_limit(tmp_path: Path) -> None:
+    sink = ListSink()
+    policy = make_policy(sink, max_questions=1)
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    assert client.post("/query", json={"question": "q"}).status_code == 200
+    second = client.post("/query", json={"question": "q"})
+    assert second.status_code == 429
+    assert second.headers["retry-after"] == str(5 * 3600 + 30 * 60)
+    assert second.json() == {
+        "error": "daily_limit",
+        "message": "The demo has answered its daily quota of questions. It resets at 00:00 UTC.",
+        "resets_at": "2026-12-23T00:00:00Z",
+    }
+    assert sink.records[-1].outcome == "daily_limit"
+
+
+def test_records_answered_without_question_text(tmp_path: Path) -> None:
+    sink = ListSink()
+    policy = make_policy(sink)
+    client = TestClient(create_app(answering(tmp_path), policy))
+    client.post(
+        "/query", json={"question": "a secret question"}, headers={"x-forwarded-for": "203.0.113.7"}
+    )
+    [record] = sink.records
+    assert record.outcome == "answered"
+    assert record.ts == "2026-12-22T18:30:00Z"
+    assert record.client == hash_client("203.0.113.7", b"test-key")
+    assert record.model_calls == 2
+    assert record.first_event_ms is not None
+    assert record.total_ms >= record.first_event_ms
+    assert "secret" not in record.to_json()
+    assert "203.0.113.7" not in record.to_json()
+
+
+def test_spend_reaches_the_ledger(tmp_path: Path) -> None:
+    ledger = InMemoryLedger()
+    sink = ListSink()
+    policy = make_policy(sink, ledger=ledger, max_usd=0.0)
+    runtime = answering(tmp_path)
+    TestClient(create_app(runtime, policy)).post("/query", json={"question": "q"})
+    record = sink.records[0]
+    expected = (record.input_tokens * 1.0 + record.output_tokens * 2.0) / 1e6
+    assert record.cost_usd == pytest.approx(expected)
+
+
+def test_disconnect_records_stopped(tmp_path: Path) -> None:
+    runtime, _ = make_runtime(tmp_path, [])
+
+    async def cancelled(
+        question: str, memory: ConversationMemory | None = None
+    ) -> AsyncIterator[AgentEvent]:
+        yield Token(1, "partial")
+        raise asyncio.CancelledError
+
+    runtime.agent.run = cancelled  # type: ignore[method-assign]
+    sink = ListSink()
+    policy = make_policy(sink)
+    with contextlib.suppress(BaseException):
+        TestClient(create_app(runtime, policy)).post("/query", json={"question": "q"})
+    assert [r.outcome for r in sink.records] == ["stopped"]
+
+
+def test_agent_error_is_recorded(tmp_path: Path) -> None:
+    runtime, _ = make_runtime(tmp_path, [])
+
+    async def explode(
+        question: str, memory: ConversationMemory | None = None
+    ) -> AsyncIterator[AgentEvent]:
+        yield Token(1, "partial")
+        raise RuntimeError("boom")
+
+    runtime.agent.run = explode  # type: ignore[method-assign]
+    sink = ListSink()
+    policy = make_policy(sink)
+    TestClient(create_app(runtime, policy)).post("/query", json={"question": "q"})
+    assert [r.outcome for r in sink.records] == ["error"]
+
+
+def test_cors_only_for_listed_origin(tmp_path: Path) -> None:
+    runtime, _ = make_runtime(tmp_path, [])
+    client = TestClient(create_app(runtime, make_policy(cors_origins=("https://demo.example",))))
+    allowed = client.get("/healthz", headers={"origin": "https://demo.example"})
+    assert allowed.headers["access-control-allow-origin"] == "https://demo.example"
+    other = client.get("/healthz", headers={"origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in other.headers
+    preflight = client.options(
+        "/query",
+        headers={
+            "origin": "https://demo.example",
+            "access-control-request-method": "POST",
+            "access-control-request-headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200
+
+
+def test_no_policy_sends_no_cors_headers(tmp_path: Path) -> None:
+    runtime, _ = make_runtime(tmp_path, [])
+    response = TestClient(create_app(runtime)).get(
+        "/healthz", headers={"origin": "https://x.example"}
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_forwarded_for_lines_are_joined(tmp_path: Path) -> None:
+    # A proxy may add its own header line instead of appending to the client's.
+    sink = ListSink()
+    policy = make_policy(sink, per_minute=SlidingWindow(5, 60))
+    client = TestClient(create_app(answering(tmp_path), policy))
+    headers = [("x-forwarded-for", "6.6.6.6"), ("x-forwarded-for", "203.0.113.9")]
+    client.post("/query", json={"question": "q"}, headers=headers)
+    assert sink.records[0].client == hash_client("203.0.113.9", b"test-key")
+
+
+def test_refused_requests_keep_client_allowance(tmp_path: Path) -> None:
+    now = [NOW]
+    policy = make_policy(per_day=SlidingWindow(2, 86400), max_questions=1, now=lambda: now[0])
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    assert client.post("/query", json={"question": "q"}).status_code == 200
+    assert client.post("/query", json={"question": "q"}).json()["error"] == "daily_limit"
+    now[0] = datetime(2026, 12, 23, 1, 0, tzinfo=UTC)  # the quota resets
+    assert client.post("/query", json={"question": "q"}).status_code == 200
+
+
+def test_long_waits_read_in_hours_and_minutes(tmp_path: Path) -> None:
+    clock = [0.0]
+    policy = make_policy(per_day=SlidingWindow(1, 86400, clock=lambda: clock[0]))
+    client = TestClient(create_app(answering(tmp_path, 2), policy))
+    client.post("/query", json={"question": "q"})
+    clock[0] = 1277.0
+    body = client.post("/query", json={"question": "q"}).json()
+    assert body["retry_after"] == 85123
+    assert body["message"] == "Too many questions from your network. Try again in 23 h 39 min."

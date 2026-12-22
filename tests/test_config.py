@@ -101,3 +101,60 @@ def test_rejects_final_k_above_candidates() -> None:
 
 def test_ollama_context_window_is_configurable() -> None:
     assert Settings.from_env({"ARXIV_AGENT_OLLAMA_NUM_CTX": "8192"}).ollama_num_ctx == 8192
+
+
+def test_model_price_parsed() -> None:
+    s = Settings.from_env({"ARXIV_AGENT_MODEL_PRICE": "0.1,0.5"})
+    assert s.model_price == (0.1, 0.5)
+    assert Settings.from_env({}).model_price is None
+
+
+@pytest.mark.parametrize("raw", ["free", "1", "0.1,0.5,3", "-1,0"])
+def test_model_price_rejects_bad_values(raw: str) -> None:
+    with pytest.raises(ValueError, match="ARXIV_AGENT_MODEL_PRICE"):
+        Settings.from_env({"ARXIV_AGENT_MODEL_PRICE": raw})
+
+
+def test_demo_settings_default_off() -> None:
+    s = Settings.from_env({})
+    assert s.cors_origins == ()
+    assert (s.proxy_hops, s.rate_per_minute, s.rate_per_day, s.daily_questions) == (0, 0, 0, 0)
+    assert s.daily_usd == 0.0
+    assert s.allow_ingest is True
+    assert s.usage_log is None
+
+
+def test_demo_settings_from_env() -> None:
+    s = Settings.from_env(
+        {
+            "ARXIV_AGENT_CORS_ORIGINS": "https://a.example, https://b.example",
+            "ARXIV_AGENT_PROXY_HOPS": "1",
+            "ARXIV_AGENT_RATE_PER_MINUTE": "5",
+            "ARXIV_AGENT_RATE_PER_DAY": "40",
+            "ARXIV_AGENT_DAILY_QUESTIONS": "200",
+            "ARXIV_AGENT_DAILY_USD": "1",
+            "ARXIV_AGENT_MODEL_PRICE": "0.1,0.5",
+            "ARXIV_AGENT_ALLOW_INGEST": "false",
+            "ARXIV_AGENT_USAGE_LOG": "-",
+        }
+    )
+    assert s.cors_origins == ("https://a.example", "https://b.example")
+    assert (s.proxy_hops, s.rate_per_minute, s.rate_per_day, s.daily_questions) == (1, 5, 40, 200)
+    assert s.daily_usd == 1.0
+    assert s.allow_ingest is False
+    assert s.usage_log == "-"
+
+
+def test_spend_cap_needs_a_price() -> None:
+    with pytest.raises(ValueError, match="ARXIV_AGENT_MODEL_PRICE"):
+        Settings.from_env({"ARXIV_AGENT_DAILY_USD": "1"})
+
+
+def test_allow_ingest_rejects_other_words() -> None:
+    with pytest.raises(ValueError, match="ARXIV_AGENT_ALLOW_INGEST"):
+        Settings.from_env({"ARXIV_AGENT_ALLOW_INGEST": "maybe"})
+
+
+def test_negative_limits_rejected() -> None:
+    with pytest.raises(ValueError, match="RATE_PER_MINUTE"):
+        Settings.from_env({"ARXIV_AGENT_RATE_PER_MINUTE": "-1"})

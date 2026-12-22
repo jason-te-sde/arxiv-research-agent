@@ -45,9 +45,20 @@ class Settings:
     # current Claude models reject sampling parameters.
     agent_temperature: float | None = None
     agent_top_p: float | None = None
+    # USD per million input and output tokens; None when the deployment states none.
+    model_price: tuple[float, float] | None = None
     max_iterations: int = 3
     k_candidates: int = 20
     k_final: int = 5
+    # Guards for a public deployment (docs/configuration.md); 0 turns a limit off.
+    cors_origins: tuple[str, ...] = ()
+    proxy_hops: int = 0
+    rate_per_minute: int = 0
+    rate_per_day: int = 0
+    daily_questions: int = 0
+    daily_usd: float = 0.0
+    allow_ingest: bool = True
+    usage_log: str | None = None  # a JSONL path, or "-" for standard output
 
     def __post_init__(self) -> None:
         if self.chunk_overlap >= self.chunk_size:
@@ -61,6 +72,10 @@ class Settings:
             )
         if self.max_iterations < 1:
             raise ValueError("max_iterations must be at least 1")
+        if self.daily_usd > 0 and self.model_price is None:
+            raise ValueError(
+                f"{_PREFIX}DAILY_USD needs {_PREFIX}MODEL_PRICE to know what a question costs"
+            )
 
     @property
     def chroma_dir(self) -> Path:
@@ -93,6 +108,38 @@ class Settings:
             except ValueError:
                 raise ValueError(f"{_PREFIX}{name} must be a number, got {raw!r}") from None
 
+        def get_count(name: str) -> int:
+            value = get_int(name, 0)
+            if value < 0:
+                raise ValueError(f"{_PREFIX}{name} must be 0 or more, got {value}")
+            return value
+
+        def get_bool(name: str, default: bool) -> bool:
+            raw = env.get(_PREFIX + name)
+            if raw is None:
+                return default
+            if raw.lower() in ("1", "true", "yes", "on"):
+                return True
+            if raw.lower() in ("0", "false", "no", "off"):
+                return False
+            raise ValueError(f"{_PREFIX}{name} must be true or false, got {raw!r}")
+
+        def get_price(name: str) -> tuple[float, float] | None:
+            raw = env.get(_PREFIX + name)
+            if raw is None:
+                return None
+            parts = raw.split(",")
+            try:
+                values = [float(p) for p in parts]
+            except ValueError:
+                values = []
+            if len(values) != 2 or min(values) < 0:
+                raise ValueError(
+                    f"{_PREFIX}{name} must be two non-negative numbers, 'input,output' "
+                    f"in USD per million tokens, got {raw!r}"
+                )
+            return values[0], values[1]
+
         provider = get("PROVIDER", DEFAULT_PROVIDER)
         if provider not in _MODEL_DEFAULTS:
             raise ValueError(
@@ -119,6 +166,15 @@ class Settings:
             openai_url=env.get(_PREFIX + "OPENAI_URL"),
             agent_temperature=get_float("AGENT_TEMPERATURE"),
             agent_top_p=get_float("AGENT_TOP_P"),
+            model_price=get_price("MODEL_PRICE"),
+            cors_origins=tuple(o.strip() for o in get("CORS_ORIGINS", "").split(",") if o.strip()),
+            proxy_hops=get_count("PROXY_HOPS"),
+            rate_per_minute=get_count("RATE_PER_MINUTE"),
+            rate_per_day=get_count("RATE_PER_DAY"),
+            daily_questions=get_count("DAILY_QUESTIONS"),
+            daily_usd=max(get_float("DAILY_USD") or 0.0, 0.0),
+            allow_ingest=get_bool("ALLOW_INGEST", True),
+            usage_log=env.get(_PREFIX + "USAGE_LOG") or None,
             max_iterations=get_int("MAX_ITERATIONS", 3),
             k_candidates=get_int("K_CANDIDATES", 20),
             k_final=get_int("K_FINAL", 5),

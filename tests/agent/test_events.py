@@ -16,7 +16,7 @@ def test_events_serialize_with_their_kind() -> None:
 def test_final_serializes_citations_as_objects() -> None:
     final = Final(
         answer="x [a#1]",
-        citations=(Citation("a#1", "a", "T", 2),),
+        citations=(Citation("a#1", "a", "T", 2, "passage"),),
         unverified_citations=(),
         fallback=False,
         reason=None,
@@ -25,5 +25,7 @@ def test_final_serializes_citations_as_objects() -> None:
     )
     d = final.to_dict()
     assert d["kind"] == "final"
-    assert d["citations"] == [{"id": "a#1", "arxiv_id": "a", "title": "T", "page": 2}]
+    assert d["citations"] == [
+        {"id": "a#1", "arxiv_id": "a", "title": "T", "page": 2, "text": "passage"}
+    ]
     assert d["contexts"] == ["ctx"]
