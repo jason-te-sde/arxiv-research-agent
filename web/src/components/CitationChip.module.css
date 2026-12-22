@@ -42,9 +42,17 @@
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+  color: var(--text);
+  /* Reset what the surrounding text would pass down: a citation can sit in bold,
+     in a heading, or in a no-wrap group of chips. */
   font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
   line-height: 1.5;
+  letter-spacing: normal;
   text-align: left;
+  text-transform: none;
+  white-space: normal;
   animation: rise 0.16s var(--ease);
 }
 

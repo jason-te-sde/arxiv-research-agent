@@ -51,13 +51,15 @@ export function CitationChip({ n, citation }: { n: number; citation: Citation })
       return
     }
     const { offsetWidth: w, offsetHeight: h } = box
+    // The client box, not innerWidth/innerHeight: those include the scrollbars.
+    const { clientWidth, clientHeight } = document.documentElement
     const left = Math.min(
       Math.max(anchor.left + anchor.width / 2 - w / 2, MARGIN),
-      window.innerWidth - MARGIN - w,
+      clientWidth - MARGIN - w,
     )
     const below = anchor.bottom + GAP
     const above = anchor.top - GAP - h
-    const top = below + h > window.innerHeight - MARGIN && above > MARGIN ? above : below
+    const top = below + h > clientHeight - MARGIN && above > MARGIN ? above : below
     setPos({ top, left })
   }, [])
 

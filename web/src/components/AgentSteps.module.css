@@ -1,0 +1,138 @@
+.steps {
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  color: var(--text-2);
+  font-weight: 550;
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s var(--ease);
+}
+
+.steps[open] .summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.counts {
+  flex: 1;
+  color: var(--text-3);
+  font-weight: 400;
+  text-align: right;
+}
+
+.list {
+  margin: 0;
+  padding: 2px 14px 12px;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 0;
+  animation: enter 0.2s var(--ease);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.step[data-state='ok'] .icon {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.step[data-state='failed'] .icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.step[data-state='running'] .icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+  animation: spin-soft 1.4s ease-in-out infinite;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  color: var(--text);
+}
+
+.detail {
+  color: var(--text-2);
+}
+
+.failed {
+  color: var(--danger);
+}
+
+.hit {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes spin-soft {
+  50% {
+    transform: scale(0.9);
+  }
+}
