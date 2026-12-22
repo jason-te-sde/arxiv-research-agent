@@ -5,6 +5,56 @@ produced by the commands below on a clean checkout of the commit the run
 records. This page says how they are produced, what they mean, and what they
 do not cover.
 
+## Summary
+
+On the 30-question test set, with `qwen3:4b-instruct-2507-q4_K_M` as the
+agent and `llama3.1:8b` as the judge, both local. Every number comes from a run
+committed under [eval/runs](../eval/runs);
+this page has the method, the intervals and
+what the numbers do not show, with a
+[one-screen summary](#method-in-brief) just below
+(why a local 8B judge and a 4B agent, how the intervals are computed, how
+the 30 questions were made), and `arxiv-agent eval dashboard` charts them.
+
+| Retrieval | MRR@5 | Hit@5 | Recall@5 |
+| --- | --- | --- | --- |
+| dense top 5 | 0.486 | 0.633 | 0.600 |
+| dense top 20, reranked to top 5 | **0.650** | 0.667 | 0.633 |
+
+Reranking adds 0.164 MRR@5, with a 95% interval of +0.039 to +0.297.
+
+| Answers (RAGAS) | context precision | context recall | faithfulness | answer relevancy |
+| --- | --- | --- | --- | --- |
+| agent | 0.914 | 0.809 | 0.775 | 0.693 |
+
+All 30 questions were answered within the agent's three calls, at a median
+of 33 s each on an M2 laptop.
+
+**The evaluation found two defects, and both were fixed.** The first run of
+the test set (0.804, 0.768, 0.746, 0.662) showed that the `qwen3:4b` tag is a
+build that always thinks, so the model's reasoning came out as part of every
+answer, and that on 11 questions the agent searched only the wrong paper. The
+second fix was chosen on the dev set, and the table above is the second run
+([how both runs compare](#the-test-set-was-run-twice)).
+
+**Hosted agents.** The same agent code, retriever and judge also ran with two
+large hosted open-weight models as the agent, through the `openai` provider,
+under a protocol committed before the runs
+([protocol and results](evaluation-hosted-agents.md)):
+
+| Agent | evidence retrieved | context precision | context recall | faithfulness | answer relevancy | median latency | cost per question |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:4b`, local | 18 of 30 | 0.914 | 0.809 | 0.775 | 0.693 | 33 s | no per-token charge |
+| DeepSeek V4 Pro, hosted | 25 of 30 | 0.926 | 0.902 | 0.794 | 0.680 | **5.8 s** | $0.015 |
+| Kimi K3.1 Pro, hosted | **28 of 30** | 0.940 | 0.824 | 0.844 | 0.565 | 17.5 s | $0.029 |
+
+Both hosted agents searched more and retrieved a passage holding the
+evidence on more questions than the local agent, a gain whose paired
+interval stays above zero for each, measured without a model. The judge's
+scores do not separate them from the local agent, except Kimi's answer
+relevancy, which is lower; on its four largest drops the answer still says
+what the reference answer says. One run each, judged by an 8B model.
+
 ## Method in brief
 
 - **Test set.** 30 questions, with a 10-question dev set for every choice

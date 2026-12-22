@@ -14,6 +14,25 @@
                                     TwoStageRetriever: dense top-20 ─► cross-encoder ─► top-5
 ```
 
+## Pipeline in brief
+
+- **Ingestion.** pypdf text, cleaned (ligatures, hyphenation, figure-font
+  garbage, everything from the bibliography on), split recursively into
+  chunks of 512 tokens of the embedder's own tokenizer, title included, with
+  64 overlap. Every chunk is embedded with its paper's title.
+- **Retrieval.** all-MiniLM-L6-v2 over Chroma returns 20 candidates;
+  ms-marco-MiniLM-L-6-v2 reranks them and the top 5 are kept.
+- **Agent.** A ReAct loop over LangChain chat models with four tools:
+  `search_papers`, `summarize_paper`, `fetch_paper` (from arXiv) and
+  `compare_papers`. It has three model calls and must retrieve before it
+  answers (an answer from the model's own memory is sent back once). If it
+  has not answered from passages by then, or the model fails, it searches
+  with the question itself and answers from those passages in one call, or
+  returns the passages if no model is reachable. Conversation memory keeps ten turns and summarizes older ones.
+- **Service.** FastAPI: `POST /query` streams `step`, `token` and `final`
+  events; `POST /ingest` takes arXiv ids, `POST /ingest/pdf` a PDF;
+  `GET /dashboard` shows the evaluation runs.
+
 ## Modules
 
 | Package | Responsibility |
