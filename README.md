@@ -61,7 +61,7 @@ Reranking the top 20 to the top 5 raises retrieval MRR@5 from 0.486 to 0.650 (95
 - [Design decisions](docs/adr)
 - [Configuration](docs/configuration.md)
 - [MCP server](docs/mcp.md)
-- [Evaluation](docs/evaluation.md) and [hosted agents](docs/evaluation-hosted-agents.md)
+- [Evaluation](docs/evaluation.md), [hosted agents](docs/evaluation-hosted-agents.md) and [the LangGraph agent](docs/evaluation-langgraph.md)
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 
 ## Development
