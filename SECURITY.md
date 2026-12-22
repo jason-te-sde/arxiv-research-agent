@@ -14,7 +14,10 @@ Anyone who can reach it can:
 - upload PDFs up to 50 MB, which are parsed by pypdf (`POST /ingest/pdf`);
 - spend model calls on your Ollama server or Anthropic key (`POST /query`).
 
-Do not expose it beyond localhost without an authenticating proxy in front.
+Do not expose it beyond localhost as it is. A public deployment should at
+least turn ingestion off and set per-client rate limits and a daily quota
+([public deployment](docs/configuration.md#public-deployment)); these bound the
+cost of anonymous use but do not authenticate anyone.
 
 ## Untrusted content
 

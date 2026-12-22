@@ -14,6 +14,8 @@ The shipped corpus is 65 papers on LLM agents, tool use, planning and retrieval 
 - A ReAct agent with four tools (`search_papers`, `summarize_paper`, `fetch_paper`, `compare_papers`), a budget of three model calls and a retrieval-only fallback.
 - Citations verified against the retrieved passages.
 - A FastAPI service with a streaming `/query` endpoint, arXiv and PDF ingestion, and an evaluation dashboard.
+- A React and TypeScript web app that streams the agent's steps and answer; each citation opens the passage it cites.
+- Guards for a public deployment: CORS, per-client rate limits, a daily question and spend quota, and usage records without question text or client addresses.
 - A read-only MCP server with three tools.
 - Models from Ollama, Anthropic or any OpenAI-compatible endpoint.
 - An evaluation harness for retrieval metrics and RAGAS, with bootstrap intervals.
@@ -55,6 +57,7 @@ Reranking the top 20 to the top 5 raises retrieval MRR@5 from 0.486 to 0.650 (95
 ## Documentation
 
 - [Architecture](docs/architecture.md): pipeline, modules, invariants
+- [Front end](docs/frontend.md)
 - [Design decisions](docs/adr)
 - [Configuration](docs/configuration.md)
 - [MCP server](docs/mcp.md)
@@ -68,7 +71,11 @@ uv sync --extra dev --extra eval --extra mcp
 bash scripts/preflight.sh
 ```
 
-`preflight.sh` runs CI's hygiene, lint, type and test steps locally.
+`preflight.sh` runs CI's hygiene, lint, type and test steps locally. The web app lives in `web/` and runs against a mock API by default:
+
+```bash
+cd web && npm ci && npm run dev   # http://localhost:5173
+```
 
 ## Limitations
 
