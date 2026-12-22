@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from arxiv_agent.agent.events import AgentEvent, Token
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.agent.memory import ConversationMemory, SessionStore
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.api.app import create_app

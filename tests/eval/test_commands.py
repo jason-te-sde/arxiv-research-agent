@@ -117,7 +117,7 @@ def test_agent_meta_names_the_endpoint_and_sampling_of_a_hosted_agent() -> None:
 
 
 def test_eval_answers_writes_meta_and_answers(tmp_path: Path) -> None:
-    from arxiv_agent.agent.loop import ResearchAgent
+    from arxiv_agent.agent.graph import ResearchAgent
     from arxiv_agent.agent.tools import ToolContext, build_tools
     from arxiv_agent.eval.commands import cmd_eval_answers
     from tests.agent.scripted import ScriptedChatModel, call, say

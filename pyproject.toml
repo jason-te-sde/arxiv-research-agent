@@ -28,6 +28,7 @@ dependencies = [
   "sse-starlette>=3.6",
   "uvicorn>=0.30",
   "python-multipart>=0.0.20",
+  "langgraph>=1,<2",
 ]
 
 [project.optional-dependencies]

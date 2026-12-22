@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from arxiv_agent.agent.events import Final, ToolStarted
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.eval.dataset import EvalItem
 from arxiv_agent.usage import USAGE_KEYS, count_usage
 
