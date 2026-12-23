@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.eval.answer_eval import AnswerRecord, generate_answers, load_records
 from arxiv_agent.eval.dataset import EvalItem, Evidence

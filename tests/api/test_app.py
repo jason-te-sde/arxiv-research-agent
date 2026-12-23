@@ -1,17 +1,20 @@
 import asyncio
 import contextlib
 import json
-from collections.abc import AsyncIterator
+import socket
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
+from langchain_core.tools import StructuredTool
 
 from arxiv_agent.agent.events import AgentEvent, Token
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.agent.memory import ConversationMemory, SessionStore
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.api.app import create_app
@@ -135,7 +138,7 @@ def test_agent_crash_mid_stream_ends_with_an_error_event(tmp_path: Path) -> None
 
     async def explode(
         question: str, memory: ConversationMemory | None = None
-    ) -> AsyncIterator[AgentEvent]:
+    ) -> AsyncGenerator[AgentEvent, None]:
         for event in nothing:
             yield event
         raise RuntimeError("boom")
@@ -380,7 +383,7 @@ def test_disconnect_records_stopped(tmp_path: Path) -> None:
 
     async def cancelled(
         question: str, memory: ConversationMemory | None = None
-    ) -> AsyncIterator[AgentEvent]:
+    ) -> AsyncGenerator[AgentEvent, None]:
         yield Token(1, "partial")
         raise asyncio.CancelledError
 
@@ -397,7 +400,7 @@ def test_agent_error_is_recorded(tmp_path: Path) -> None:
 
     async def explode(
         question: str, memory: ConversationMemory | None = None
-    ) -> AsyncIterator[AgentEvent]:
+    ) -> AsyncGenerator[AgentEvent, None]:
         yield Token(1, "partial")
         raise RuntimeError("boom")
 
@@ -463,3 +466,57 @@ def test_long_waits_read_in_hours_and_minutes(tmp_path: Path) -> None:
     body = client.post("/query", json={"question": "q"}).json()
     assert body["retry_after"] == 85123
     assert body["message"] == "Too many questions from your network. Try again in 23 h 39 min."
+
+
+async def test_a_client_that_disconnects_stops_the_running_step(tmp_path: Path) -> None:
+    # Through a real server: the cancellation a disconnect sets off arrives through
+    # sse-starlette's task group, not as a plain close of the event stream.
+    started, cancelled = asyncio.Event(), asyncio.Event()
+
+    async def slow_search(query: str) -> str:
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "never"
+
+    runtime, model = make_runtime(tmp_path, [call("search_papers", query="react"), say("x")])
+    tool = StructuredTool.from_function(
+        coroutine=slow_search, name="search_papers", description="Search."
+    )
+    retriever = DenseRetriever(runtime.store, k=2)
+    runtime.agent = ResearchAgent(
+        model=model,
+        tool_factory=lambda _ctx: [tool],
+        ctx_factory=lambda: ToolContext(retriever=retriever, store=runtime.store, model=model),
+        retriever=retriever,
+    )
+    sink = ListSink()
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(create_app(runtime, make_policy(sink)), log_level="warning")
+    )
+    serving = asyncio.create_task(server.serve(sockets=[listener]))
+    try:
+        for _ in range(500):  # up to 5 s for the server to listen
+            if server.started:
+                break
+            await asyncio.sleep(0.01)
+        async with (
+            httpx.AsyncClient() as client,
+            client.stream("POST", f"http://127.0.0.1:{port}/query", json={"question": "q"}) as r,
+        ):
+            async for line in r.aiter_lines():
+                if line.startswith("event: step"):
+                    break  # leaving the block closes the connection
+        await asyncio.wait_for(started.wait(), 5)
+        await asyncio.wait_for(cancelled.wait(), 5)
+        assert model.calls == 1
+    finally:
+        server.should_exit = True
+        await serving
+        listener.close()

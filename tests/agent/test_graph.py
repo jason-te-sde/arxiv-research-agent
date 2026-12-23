@@ -1,11 +1,17 @@
-from collections.abc import Sequence
+import asyncio
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, SystemMessage
+from langchain_core.outputs import ChatGenerationChunk
+from langchain_core.tools import StructuredTool
+from langgraph.graph.state import CompiledStateGraph
+from pydantic import Field
 
 from arxiv_agent.agent.events import AgentEvent, Final, Token, ToolFinished, ToolStarted
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.agent.memory import ConversationMemory, Turn
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.retrieval.retriever import DenseRetriever
@@ -312,3 +318,97 @@ async def test_arguments_that_are_not_json_are_an_observation(store: PaperStore)
     assert [e.ok for e in finished] == [False, True]
     assert "not valid JSON" in finished[0].summary
     assert not final(events).fallback
+
+
+def test_the_agent_is_a_langgraph_state_graph(store: PaperStore) -> None:
+    graph = agent(store, ScriptedChatModel(script=[])).graph
+    assert isinstance(graph, CompiledStateGraph)
+    drawn = graph.get_graph()
+    assert set(drawn.nodes) == {
+        "__start__",
+        "prepare",
+        "agent",
+        "tools",
+        "correct",
+        "answer",
+        "fallback",
+        "__end__",
+    }
+    assert {(e.source, e.target) for e in drawn.edges} == {
+        ("__start__", "prepare"),
+        ("prepare", "agent"),
+        ("agent", "tools"),
+        ("agent", "correct"),
+        ("agent", "answer"),
+        ("agent", "fallback"),
+        ("tools", "agent"),
+        ("correct", "agent"),
+        ("correct", "fallback"),
+        ("answer", "__end__"),
+        ("fallback", "__end__"),
+    }
+
+
+async def test_a_reader_that_stops_cancels_the_running_node(store: PaperStore) -> None:
+    started, cancelled = asyncio.Event(), asyncio.Event()
+
+    async def slow_search(query: str) -> str:
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "never"
+
+    tool = StructuredTool.from_function(
+        coroutine=slow_search, name="search_papers", description="Search."
+    )
+    model = ScriptedChatModel(script=[call("search_papers", query="react"), say("x")])
+    retriever = DenseRetriever(store, k=2)
+    a = ResearchAgent(
+        model=model,
+        tool_factory=lambda _ctx: [tool],
+        ctx_factory=lambda: ToolContext(retriever=retriever, store=store, model=model),
+        retriever=retriever,
+    )
+    events = a.run("q")
+    async for event in events:
+        if isinstance(event, ToolStarted):
+            break
+    await asyncio.wait_for(started.wait(), 5)
+    await events.aclose()
+    await asyncio.wait_for(cancelled.wait(), 5)
+    assert model.calls == 1
+
+
+class GatedChatModel(ScriptedChatModel):
+    """Streams its first chunk, then waits until the reader has seen it."""
+
+    gate: asyncio.Event = Field(default_factory=asyncio.Event)
+
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: Any = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        self._next(messages)
+        yield ChatGenerationChunk(message=AIMessageChunk(content="Re"))
+        await self.gate.wait()
+        yield ChatGenerationChunk(message=AIMessageChunk(content=f"Act [{REACT}#0]."))
+
+
+async def test_tokens_reach_the_reader_while_the_model_streams(store: PaperStore) -> None:
+    model = GatedChatModel(script=[say("")])
+    texts: list[str] = []
+
+    async def read() -> None:
+        async for event in agent(store, model).run("q"):
+            if isinstance(event, Token):
+                texts.append(event.text)
+                model.gate.set()  # the model may go on only after the first token arrived
+
+    await asyncio.wait_for(read(), 5)
+    assert texts[0] == "Re"

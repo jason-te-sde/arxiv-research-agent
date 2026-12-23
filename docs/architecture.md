@@ -2,7 +2,7 @@
 
 ```
                  ingestion                                    question answering
- corpus/*.toml ─┐                                    question ──► ResearchAgent (agent/loop.py)
+ corpus/*.toml ─┐                                    question ──► ResearchAgent (agent/graph.py)
  arXiv ids ─────┼─► ArxivClient ─► PDF ─► extract_text ─► chunk_paper        │  ≤ 3 agent calls + 1 fallback
  uploaded PDF ──┘   (3 s throttle)      (clean, cut bib)  (512 tokens)       ▼
                                                               │       tools (agent/tools.py)
@@ -22,7 +22,8 @@
   64 overlap. Every chunk is embedded with its paper's title.
 - **Retrieval.** all-MiniLM-L6-v2 over Chroma returns 20 candidates;
   ms-marco-MiniLM-L-6-v2 reranks them and the top 5 are kept.
-- **Agent.** A ReAct loop over LangChain chat models with four tools:
+- **Agent.** A ReAct agent, a LangGraph state graph over LangChain chat
+  models ([ADR 7](adr/0007-langgraph-state-graph.md)), with four tools:
   `search_papers`, `summarize_paper`, `fetch_paper` (from arXiv) and
   `compare_papers`. It has three model calls and must retrieve before it
   answers (an answer from the model's own memory is sent back once). If it
@@ -44,7 +45,7 @@
 | --- | --- |
 | `ingest/` | arXiv API and downloads (`arxiv_client`), the pinned corpus (`corpus`), PDF text and cleaning (`pdf`), token-bounded chunking (`chunking`), PDF to stored chunks (`pipeline`) |
 | `retrieval/` | Chroma store (`store`), embedder (`embeddings`), cross-encoder (`rerank`), dense and two-stage retrievers (`retriever`) |
-| `agent/` | the ReAct loop and its fallback (`loop`), the four tools (`tools`), prompts, citation extraction and verification (`citations`), conversation memory and sessions (`memory`), run events (`events`), model construction (`models`) |
+| `agent/` | the ReAct agent as a LangGraph state graph, with its fallback (`graph`), the four tools (`tools`), prompts, citation extraction and verification (`citations`), conversation memory and sessions (`memory`), run events (`events`), model construction (`models`) |
 | `api/` | FastAPI app with SSE streaming (`app`), public-deployment guards (`policy`, `limits`) and request records (`request_log`) |
 | `eval/` | question sets (`dataset`), model-free relevance (`relevance`), retrieval metrics, answer runs, RAGAS judging, run metadata, the dashboard |
 | `mcp_server.py` | read-only MCP server over the store and the two-stage retriever (optional `mcp` extra) |
@@ -77,7 +78,7 @@
 
 | Invariant | Enforced by |
 | --- | --- |
-| A run ends in exactly one `Final` | `ResearchAgent.run`; `tests/agent/test_loop.py::final` asserts it in every loop test |
+| A run ends in exactly one `Final` | `ResearchAgent.run`; `tests/agent/test_graph.py::final` asserts it in every agent test |
 | At most `max_iterations` agent calls, then one fallback call; tools requested on the last call are not run | `test_exhausted_budget_falls_back_to_direct_retrieval`, `test_tools_requested_on_the_last_call_are_not_run` |
 | No answer is accepted before something was retrieved | `test_an_ungrounded_answer_gets_one_correction`, `test_answers_that_stay_ungrounded_fall_back` |
 | An evaluation run stops on a model failure instead of recording it | `test_a_model_outage_stops_the_run_instead_of_being_recorded` |

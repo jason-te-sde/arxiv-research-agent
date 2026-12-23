@@ -22,3 +22,6 @@
 - A shorter README. The pipeline notes moved to `docs/architecture.md`,
   the MCP server details to `docs/mcp.md`, and the full results summary to
   the top of `docs/evaluation.md`.
+- The agent runs as a LangGraph state graph instead of a hand-written loop,
+  with the same rules, events and tests (ADR 7), and a before-and-after
+  evaluation on the test set under a protocol committed before the runs.

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from arxiv_agent import __version__
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.agent.tools import ToolContext, build_tools
 from arxiv_agent.cli import cmd_ask, cmd_ingest_corpus, main
 from arxiv_agent.ingest.pipeline import IngestResult

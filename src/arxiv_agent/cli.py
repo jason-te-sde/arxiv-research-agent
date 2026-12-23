@@ -13,7 +13,7 @@ from typing import Any, Protocol, TextIO
 
 from arxiv_agent import __version__
 from arxiv_agent.agent.events import Final, Token, ToolStarted
-from arxiv_agent.agent.loop import ResearchAgent
+from arxiv_agent.agent.graph import ResearchAgent
 from arxiv_agent.config import Settings
 from arxiv_agent.eval.dataset import EvalItem
 from arxiv_agent.ingest.corpus import load_corpus

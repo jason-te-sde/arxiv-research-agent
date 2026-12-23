@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from arxiv_agent.agent.loop import ResearchAgent, summarizer_for
+from arxiv_agent.agent.graph import ResearchAgent, summarizer_for
 from arxiv_agent.agent.memory import ConversationMemory, SessionStore
 from arxiv_agent.agent.models import make_chat_model
 from arxiv_agent.agent.tools import ToolContext, build_tools
