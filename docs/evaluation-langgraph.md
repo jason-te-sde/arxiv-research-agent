@@ -98,11 +98,20 @@ evidence quote on 18, every evidence quote on 17.
 
 ### Judged scores
 
-The judge passes take hours on the laptop (one scoring job at a time, each
-up to 15 minutes); their scores are added here when both have finished.
-With identical answers and passages and a judge that decodes greedily from
-seed 0, a difference between A's and B's scores could only come from the
-judge.
+Judged one after the other on 2026-12-22 and 2026-12-23 (A in 2 h 21 min,
+B in 2 h 20 min). The judge gave the two runs the same score on every
+question and metric, and left the same two values unscored in each (context
+recall on A10, faithfulness on C10, both after the 15-minute job timeout).
+Means with 95% intervals; a count follows when fewer than 30 were scored:
+
+| run | context precision | context recall | faithfulness | answer relevancy |
+| --- | --- | --- | --- | --- |
+| A, loop | 0.914 (0.850 to 0.967) | 0.809 (0.702 to 0.904), 29 | 0.775 (0.674 to 0.872), 29 | 0.693 (0.565 to 0.807) |
+| B, graph | 0.914 (0.850 to 0.967) | 0.809 (0.702 to 0.904), 29 | 0.775 (0.674 to 0.872), 29 | 0.693 (0.565 to 0.807) |
+
+The paired difference B − A is 0.000 on all four metrics, with intervals
+of 0.000 to 0.000. Both rows equal the local agent's reported row, question
+by question: the judge, too, is deterministic on this build.
 
 ### Departures
 
