@@ -62,9 +62,12 @@ graph TD;
   compares the two on the test set.
 - `langgraph` becomes a direct dependency; it was already installed with
   the `eval` extra.
-- Checkpointing and interrupts are now a `compile()` argument rather than a
-  rewrite. The state holds only messages and plain values, so it can be
-  checkpointed; the runtime context is rebuilt on every run and need not be.
+- Checkpointing and interrupts become a `compile()` argument rather than a
+  rewrite, with one step first: the state holds only messages and plain
+  values and can be checkpointed, but the record of retrieved passages
+  (`ToolContext.seen`, which `decide()` reads for the grounding rule) lives
+  in the runtime context, so a resumed run would need it moved into the
+  state.
 
 ## Rejected
 
