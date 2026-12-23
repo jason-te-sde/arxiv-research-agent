@@ -22,8 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
-from contextlib import aclosing
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict, cast
 
@@ -55,6 +54,8 @@ log = logging.getLogger(__name__)
 _SUMMARY_CHARS = 200
 
 Route = Literal["tools", "correct", "answer", "fallback"]
+
+_END = object()  # the producer's last item on the event queue
 
 
 class ModelRefusalError(Exception):
@@ -136,7 +137,7 @@ class ResearchAgent:
 
     async def run(
         self, question: str, memory: ConversationMemory | None = None
-    ) -> AsyncIterator[AgentEvent]:
+    ) -> AsyncGenerator[AgentEvent, None]:
         ctx = self._ctx_factory()
         tools = {t.name: t for t in self._tool_factory(ctx)}
         context = RunContext(
@@ -145,21 +146,37 @@ class ResearchAgent:
             model=self._model.bind_tools(list(tools.values())),
             memory=memory,
         )
-        stream = cast(
-            AsyncGenerator[object, None],
-            self.graph.astream(
-                cast(AgentState, {"question": question}),
-                # prepare, two nodes per model call, and the closing node.
-                {"recursion_limit": 2 * self._max_iterations + 3},
-                context=context,
-                stream_mode="custom",
-            ),
+        stream = self.graph.astream(
+            cast(AgentState, {"question": question}),
+            # prepare, two nodes per model call, and the closing node.
+            {"recursion_limit": 2 * self._max_iterations + 3},
+            context=context,
+            stream_mode="custom",
         )
-        # Closing the stream cancels the node that is running, so a reader that stops
-        # (a client that disconnected) stops the run with it.
-        async with aclosing(stream) as events:
-            async for event in events:
+        # The graph runs in a task of its own and hands its events over a queue. When
+        # the reader is cancelled (a client that disconnected), that task is cancelled
+        # exactly once, so the graph's own cleanup runs and cancels the node in flight.
+        # Cancelling the stream from the reader's side is not enough: a server that
+        # repeats the cancellation at every await (anyio's task groups do) cancels that
+        # cleanup before it starts, and the node keeps running.
+        events: asyncio.Queue[object] = asyncio.Queue()
+
+        async def produce() -> None:
+            try:
+                async for event in stream:
+                    events.put_nowait(event)
+            finally:
+                events.put_nowait(_END)
+
+        producer = asyncio.create_task(produce())
+        try:
+            while (event := await events.get()) is not _END:
                 yield cast(AgentEvent, event)
+            await producer  # raises what the graph raised
+        finally:
+            if not producer.done():
+                producer.cancel()
+                await asyncio.wait([producer])
 
     async def _prepare(self, state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
         run = runtime.context

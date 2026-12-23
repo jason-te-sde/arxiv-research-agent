@@ -377,7 +377,7 @@ async def test_a_reader_that_stops_cancels_the_running_node(store: PaperStore) -
         if isinstance(event, ToolStarted):
             break
     await asyncio.wait_for(started.wait(), 5)
-    await events.aclose()  # type: ignore[attr-defined]
+    await events.aclose()
     await asyncio.wait_for(cancelled.wait(), 5)
     assert model.calls == 1
 

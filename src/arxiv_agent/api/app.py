@@ -13,6 +13,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -226,17 +227,19 @@ def create_app(runtime: Runtime, policy: DemoPolicy | None = None) -> FastAPI:
             outcome = "error"
             with count_usage() as usage:
                 try:
-                    async for event in runtime.agent.run(request.question, memory):
-                        if visit:
-                            visit.mark_event()
-                        data = event.to_dict()
-                        if isinstance(event, Final):
-                            data["session_id"] = session_id
-                            name = "final"
-                            outcome = "fallback" if event.fallback else "answered"
-                        else:
-                            name = "token" if isinstance(event, Token) else "step"
-                        yield {"event": name, "data": json.dumps(data)}
+                    # Closed on the way out, so a disconnect ends the run at once.
+                    async with aclosing(runtime.agent.run(request.question, memory)) as run:
+                        async for event in run:
+                            if visit:
+                                visit.mark_event()
+                            data = event.to_dict()
+                            if isinstance(event, Final):
+                                data["session_id"] = session_id
+                                name = "final"
+                                outcome = "fallback" if event.fallback else "answered"
+                            else:
+                                name = "token" if isinstance(event, Token) else "step"
+                            yield {"event": name, "data": json.dumps(data)}
                 except (asyncio.CancelledError, GeneratorExit):
                     outcome = "stopped"  # the client went away
                     raise
